@@ -198,6 +198,39 @@ pub(crate) fn restore_rect(saved: [i32; 4], saved_work: [i32; 4], cur_work: [i32
     move_to([saved[0], saved[1], saved[0] + rw, saved[1] + rh], saved_work, cur_work)
 }
 
+/// Whether `r` is a borderless fullscreen window rather than a frameless maximized one.
+/// On an auto-hide taskbar (`from_work == from_mon`), a maximized frameless window still takes the maximized path.
+pub(crate) fn is_borderless_fullscreen(has_caption: bool, maximized: bool, r: [i32; 4], from_work: [i32; 4], from_mon: [i32; 4]) -> bool {
+    !has_caption && covers(r, from_mon) && (!maximized || from_work != from_mon)
+}
+
+/// Maps a borderless fullscreen window onto `to_mon`, keeping any negative overhang while always covering `to_mon`.
+pub(crate) fn fullscreen_target(r: [i32; 4], from_mon: [i32; 4], to_mon: [i32; 4]) -> [i32; 4] {
+    [
+        to_mon[0] + (r[0] - from_mon[0]).min(0),
+        to_mon[1] + (r[1] - from_mon[1]).min(0),
+        to_mon[2] + (r[2] - from_mon[2]).max(0),
+        to_mon[3] + (r[3] - from_mon[3]).max(0),
+    ]
+}
+
+/// One-pixel height nudge when source and target have identical dimensions, forcing `WM_SIZE` / DirectFlip exit.
+pub(crate) fn fullscreen_nudge(current: [i32; 4], target: [i32; 4]) -> Option<[i32; 4]> {
+    let (cw, ch) = (current[2] - current[0], current[3] - current[1]);
+    let (tw, th) = (target[2] - target[0], target[3] - target[1]);
+    ((tw, th) == (cw, ch) && th > 1).then_some([target[0], target[1], target[2], target[3] - 1])
+}
+
+/// Clamps `r` inside `work`, shrinking it first if it is larger than `work`.
+pub(crate) fn clamp_to_work(r: [i32; 4], work: [i32; 4]) -> [i32; 4] {
+    let (max_w, max_h) = ((work[2] - work[0]).max(1), (work[3] - work[1]).max(1));
+    let w = (r[2] - r[0]).clamp(1, max_w);
+    let h = (r[3] - r[1]).clamp(1, max_h);
+    let left = r[0].clamp(work[0], work[2] - w);
+    let top = r[1].clamp(work[1], work[3] - h);
+    [left, top, left + w, top + h]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,5 +436,41 @@ mod tests {
         let small = [100, 100, 500, 400];
         let back = move_to(small, MAIN, MAIN);
         assert_eq!(back, small, "same monitor: same place");
+    }
+
+    #[test]
+    fn borderless_fullscreen_excludes_frameless_maximized_on_autohide() {
+        let mon = [0, 0, 1920, 1080];
+        let work = [0, 0, 1920, 1040];
+        assert!(!is_borderless_fullscreen(true, true, mon, work, mon));
+        assert!(!is_borderless_fullscreen(false, true, work, work, mon));
+        assert!(!is_borderless_fullscreen(false, true, mon, mon, mon));
+        assert!(is_borderless_fullscreen(false, false, mon, work, mon));
+        assert!(is_borderless_fullscreen(false, false, mon, mon, mon));
+        assert!(is_borderless_fullscreen(false, true, mon, work, mon));
+    }
+
+    #[test]
+    fn fullscreen_target_preserves_overhang_and_always_covers_target() {
+        let from_mon = [0, 0, 1920, 1080];
+        let to_mon = [1920, -200, 4480, 1240];
+        assert_eq!(fullscreen_target(from_mon, from_mon, to_mon), to_mon);
+        assert_eq!(fullscreen_target([-8, -8, 1928, 1088], from_mon, to_mon), [1912, -208, 4488, 1248]);
+        assert_eq!(fullscreen_target([4, 4, 1916, 1076], from_mon, to_mon), to_mon);
+    }
+
+    #[test]
+    fn fullscreen_nudge_triggers_only_when_dimensions_match() {
+        assert_eq!(fullscreen_nudge([0, 0, 1920, 1080], [1920, 0, 3840, 1080]), Some([1920, 0, 3840, 1079]));
+        assert_eq!(fullscreen_nudge([0, 0, 1920, 1080], [1920, 0, 4480, 1440]), None);
+        assert_eq!(fullscreen_nudge([0, 0, 100, 1], [100, 0, 200, 1]), None);
+    }
+
+    #[test]
+    fn clamp_to_work_keeps_in_bounds_pulls_in_and_shrinks_oversized() {
+        let work = [1920, 0, 3840, 1040];
+        assert_eq!(clamp_to_work([2000, 100, 2800, 700], work), [2000, 100, 2800, 700]);
+        assert_eq!(clamp_to_work([1800, -50, 2600, 550], work), [1920, 0, 2720, 600]);
+        assert_eq!(clamp_to_work([1800, -50, 4400, 1500], work), work);
     }
 }

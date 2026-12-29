@@ -66,12 +66,15 @@ unsafe fn monitor_of_area(area: [i32; 4]) -> Option<([i32; 4], [i32; 4], i32)> {
     Some((arr(mi.rcWork), arr(mi.rcMonitor), dx.max(96) as i32))
 }
 
-/// Moves `w` from the work area `from` to `to` with as few size changes as possible, each of them is a visible flicker:
-/// - maximized or full screen: straight across, never restored on the way (that showed it small, then big again);
-/// - else moved without a size: on a monitor with another scale the app resizes itself once, and forcing the old size
-///   back made it lay itself out two more times.
+unsafe fn repaint(w: HWND) {
+    use windows_sys::Win32::Graphics::Gdi::{RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow};
+    RedrawWindow(w, null(), null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+
+/// Moves `w` from the work area `from` to `to`, forcing a real cross-monitor maximize / frame / redraw so GPU
+/// swapchains do not stay black when DPI, HDR, refresh rate or GPU differ.
 unsafe fn to_monitor(w: HWND, state: crate::winkeys::State, from: [i32; 4], to: [i32; 4], sizable: bool) {
-    use crate::winkeys::{State, move_to, slot_rect, with_border};
+    use crate::winkeys::{State, clamp_to_work, fullscreen_nudge, fullscreen_target, is_borderless_fullscreen, move_to, restore_rect, slot_rect, with_border};
     let (Some((_, from_mon, from_dpi)), Some((_, to_mon, to_dpi))) = (monitor_of_area(from), monitor_of_area(to)) else { return };
     let window = || {
         let mut r: RECT = zeroed();
@@ -86,16 +89,39 @@ unsafe fn to_monitor(w: HWND, state: crate::winkeys::State, from: [i32; 4], to: 
     let scaled = |v: i32| (v as i64 * to_dpi as i64 / from_dpi as i64) as i32; // the size the app will give itself there
     let unscaled = |v: i32| (v as i64 * from_dpi as i64 / to_dpi as i64) as i32;
     let r = window();
-    let full = GetWindowLongW(w, GWL_STYLE) as u32 & WS_CAPTION != WS_CAPTION
-        && r[0] <= from_mon[0] && r[1] <= from_mon[1] && r[2] >= from_mon[2] && r[3] >= from_mon[3];
-    if full || state == State::Maximized {
-        // the same overhang past the edges; Windows itself corrects a maximized window's borders for the new scale
-        let (a, b) = if full { (from_mon, to_mon) } else { (from, to) };
-        let target = [b[0] + r[0] - a[0], b[1] + r[1] - a[1], b[2] + r[2] - a[2], b[3] + r[3] - a[3]];
-        put(target, 0);
-        if full && window() != target {
-            put(target, 0);
+    let has_caption = GetWindowLongW(w, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION;
+    if is_borderless_fullscreen(has_caption, state == State::Maximized, r, from, from_mon) {
+        let _no_transitions = winrust_common::fg::NoTransitions::new(w);
+        let target = fullscreen_target(r, from_mon, to_mon);
+        if let Some(nudged) = fullscreen_nudge(r, target) { put(nudged, SWP_FRAMECHANGED); }
+        put(target, SWP_FRAMECHANGED);
+        if window() != target { put(target, SWP_FRAMECHANGED); }
+        repaint(w);
+        return;
+    }
+    if state == State::Maximized {
+        let _no_transitions = winrust_common::fg::NoTransitions::new(w);
+        ShowWindow(w, SW_RESTORE);
+        SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 200, null_mut());
+        if IsZoomed(w) == 0 {
+            let f = arr(frame(w));
+            let (cur_work, _, cur_dpi) = monitor_of_area(f).unwrap_or((from, from_mon, from_dpi));
+            let target = restore_rect(f, cur_work, to, cur_dpi, to_dpi);
+            put(with_border(target, window(), f), SWP_FRAMECHANGED);
+            let to_rect = RECT { left: to[0], top: to[1], right: to[2], bottom: to[3] };
+            if MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) != MonitorFromRect(&to_rect, MONITOR_DEFAULTTONEAREST) {
+                let cur = arr(frame(w));
+                put(with_border(clamp_to_work(cur, to), window(), cur), SWP_FRAMECHANGED);
+            }
+            ShowWindow(w, SW_MAXIMIZE);
+            SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 200, null_mut());
+        } else {
+            let target = [to[0] + r[0] - from[0], to[1] + r[1] - from[1], to[2] + r[2] - from[2], to[3] + r[3] - from[3]];
+            if let Some(nudged) = fullscreen_nudge(r, target) { put(nudged, SWP_FRAMECHANGED); }
+            put(target, SWP_FRAMECHANGED);
+            if window() != target { put(target, SWP_FRAMECHANGED); }
         }
+        repaint(w);
         return;
     }
     if let State::Snapped(s) = state {
@@ -105,6 +131,7 @@ unsafe fn to_monitor(w: HWND, state: crate::winkeys::State, from: [i32; 4], to: 
         if arr(frame(w)) != t {
             put(with_border(t, window(), arr(frame(w))), 0);
         }
+        repaint(w);
         return;
     }
     let f = arr(frame(w));
@@ -122,6 +149,7 @@ unsafe fn to_monitor(w: HWND, state: crate::winkeys::State, from: [i32; 4], to: 
         let (x, y) = (f[0].clamp(to[0], to[2] - cw), f[1].clamp(to[1], to[3] - ch));
         put(with_border([x, y, x + cw, y + ch], window(), f), if (cw, ch) == (f[2] - f[0], f[3] - f[1]) { SWP_NOSIZE } else { 0 });
     }
+    repaint(w);
 }
 
 /// Keeps the rectangle a window had before the first Win+arrow snap or maximize, for the way back.
@@ -172,6 +200,8 @@ pub(crate) unsafe fn win_arrow(key: usize, shift: bool) {
     arrow(key, shift);
     windows_sys::Win32::UI::HiDpi::SetThreadDpiAwarenessContext(ctx);
     snap_group::refresh();
+    let bar = BAR.load(Relaxed) as HWND;
+    if !bar.is_null() { fs_update(bar); }
 }
 
 unsafe fn arrow(key: usize, shift: bool) {
