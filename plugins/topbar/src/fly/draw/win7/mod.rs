@@ -127,7 +127,8 @@ mod tests {
                 assert!(last.bottom <= sd.top - sc(8), "link {n} clears the button at {h} px");
             }
             let next = link_rect(n, WIN7_W);
-            assert!(n == 8 || next.bottom > sd.top - sc(8));
+            let end = sd.top.min(sc(layout::content_bottom(h))); // the XP button stands lower, on the footer
+            assert!(n == 8 || next.bottom > end - sc(8));
         }
     }
 
@@ -135,8 +136,12 @@ mod tests {
     fn shutdown_button_is_at_bottom_right_inside_the_panel() {
         for h in [WIN7_MAX_H, 480, 420, WIN7_MIN_H] {
             let sr = shutdown_rect(WIN7_W, h);
-            assert_eq!(sr.bottom, sc(h - footer_h() - FOOTER_PAD));
-            assert_eq!(sr.bottom - sr.top, sc(SHUTDOWN_H));
+            if crate::winxp() {
+                assert!(sr.top >= sc(h - footer_h()) && sr.bottom <= sc(h), "it stands on the footer bar");
+            } else {
+                assert_eq!(sr.bottom, sc(h - footer_h() - FOOTER_PAD));
+                assert_eq!(sr.bottom - sr.top, sc(SHUTDOWN_H));
+            }
             assert_eq!(sr.right, sc(WIN7_W - MARGIN));
             assert_eq!(sr.left, sc(MARGIN + LEFT_W + GAP));
             assert!(sr.top >= sc(top_margin()) && sr.bottom <= sc(h));

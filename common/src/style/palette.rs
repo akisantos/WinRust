@@ -1,6 +1,6 @@
 //! Built-in style palettes, custom colour overrides, and colour mixing helpers.
 use super::{ALL, Cached, Style, broadcast, data_file, mac_light, own, read_file, style, try_set_bar_opacity, windows_looks, write_file};
-use std::io;
+use std::{cell::Cell, io};
 
 /// Colours of one style, as COLORREF (0x00BBGGRR) like GDI wants them.
 #[derive(Clone, Copy)]
@@ -19,7 +19,7 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> u32 {
 }
 
 /// In the order of `ALL`. Neutral, low-contrast surfaces and one restrained accent (the look of macOS / modern fintech apps).
-pub const PALS: [Pal; 16] = [
+pub const PALS: [Pal; 17] = [
     // normal: graphite with the Apple system blue
     Pal { bg: rgb(22, 22, 24), line: rgb(46, 46, 50), hover: rgb(36, 36, 40), active: rgb(44, 44, 49), accent: rgb(10, 132, 255), text: rgb(245, 245, 247), dim: rgb(142, 142, 147) },
     // terminal: green on black
@@ -52,6 +52,8 @@ pub const PALS: [Pal; 16] = [
     Pal { bg: rgb(19, 19, 24), line: rgb(70, 70, 80), hover: rgb(31, 31, 37), active: rgb(42, 41, 48), accent: rgb(190, 194, 255), text: rgb(229, 225, 233), dim: rgb(199, 197, 208) },
     // winxp: Luna Blue cream dialog surfaces, crisp black text, Luna selection blue
     Pal { bg: rgb(236, 233, 216), line: rgb(172, 168, 153), hover: rgb(227, 236, 248), active: rgb(193, 210, 238), accent: rgb(49, 106, 197), text: rgb(0, 0, 0), dim: rgb(90, 90, 82) },
+    // winxp-dark: charcoal dialog surfaces with a cold tint, a lighter Luna blue that reads on them
+    Pal { bg: rgb(43, 45, 51), line: rgb(74, 77, 87), hover: rgb(56, 62, 76), active: rgb(61, 78, 112), accent: rgb(106, 158, 240), text: rgb(236, 238, 243), dim: rgb(166, 171, 183) },
 ];
 
 /// Status colours shared by every style (Apple's dark-mode system green, yellow, red).
@@ -59,7 +61,32 @@ pub const GOOD: u32 = rgb(48, 209, 88);
 pub const WARN: u32 = rgb(255, 214, 10);
 pub const BAD: u32 = rgb(255, 69, 58);
 
+thread_local! {
+    static SCOPE: Cell<Option<&'static Pal>> = const { Cell::new(None) };
+}
+
+/// While it lives, `pal()` on this thread is the palette given to `scope`; the one before comes back when it is dropped.
+pub struct PalScope(Option<&'static Pal>);
+
+/// Shows `p` as `pal()` to everything painted on this thread until the guard is dropped (None changes nothing). For a surface
+/// whose colours are not the style's window colours: the Windows XP taskbar is blue with white text, its windows are cream.
+#[must_use]
+pub fn scope(p: Option<&'static Pal>) -> PalScope {
+    PalScope(SCOPE.replace(p.or(SCOPE.get())))
+}
+
+impl Drop for PalScope {
+    fn drop(&mut self) {
+        SCOPE.set(self.0);
+    }
+}
+
+pub(super) fn scoped() -> bool {
+    SCOPE.get().is_some()
+}
+
 pub fn pal() -> &'static Pal {
+    if let Some(p) = SCOPE.get() { return p; }
     if let Some(t) = super::atmos::current() { return &t.pal; }
     let base = if style() == Style::Mac && mac_light() { &MAC_LIGHT } else { &PALS[ALL.iter().position(|&s| s == style()).unwrap_or(0)] };
     let Some(o) = custom_colors() else { return base };
@@ -217,6 +244,23 @@ pub(super) fn invalidate_colors() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scope_shows_its_palette_and_gives_the_old_one_back() {
+        let before = pal() as *const Pal;
+        {
+            let _bar = scope(Some(&PALS[0]));
+            assert!(scoped() && std::ptr::eq(pal(), &PALS[0]));
+            {
+                let _same = scope(None);
+                assert!(std::ptr::eq(pal(), &PALS[0]));
+                let _inner = scope(Some(&PALS[1]));
+                assert!(std::ptr::eq(pal(), &PALS[1]));
+            }
+            assert!(std::ptr::eq(pal(), &PALS[0]));
+        }
+        assert!(!scoped() && std::ptr::eq(pal(), before));
+    }
 
     #[test]
     fn only_a_picked_accent_is_too_dark_for_dark_text() {

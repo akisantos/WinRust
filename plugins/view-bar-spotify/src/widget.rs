@@ -1,5 +1,5 @@
 //! O widget de uma barra: estado, animacoes, desenho e mouse. As medidas sao em DIP (1 = um pixel a 100%).
-use crate::{app::{App, post_close}, backdrop, bars, design::*, gfx::*, media::{self, Do, Repeat}, settings, t, theme::Rgb};
+use crate::{app::{App, post_close}, backdrop, bars, design::*, gfx::*, media::{self, Do, Repeat}, settings, t, theme::{Ink, Rgb}};
 use std::time::{Duration, Instant};
 use windows::Win32::{Foundation::*, Graphics::Direct2D::ID2D1Bitmap, UI::WindowsAndMessaging::*};
 use windows_numerics::Matrix3x2;
@@ -303,13 +303,13 @@ impl Widget {
 
     fn draw(&mut self, app: &App) {
         let Some(surface) = &self.surface else { return };
-        let (h, s, glass, th) = (self.small, self.scale, app.glass, &app.theme);
+        let (h, s, glass, th) = (self.small, self.scale, app.glass, &app.bar);
         let px = |v: f64| (v * s).round() / s;
         let pic = if glass { h - 7.0 } else { h - 6.0 };
         if self.cover.is_none() && let Some(c) = &app.m.cover { self.cover = app.gfx.bitmap(&c.small((pic * s).round() as usize)) }
         let (wide, y) = (px(self.pill.now()), px((self.h as f64 / s - h) / 2.0));
         let x = WIDE - wide;
-        let round = if glass { h / 2.0 } else if th.square { 0.0 } else { 8.0 };
+        let round = if glass { h / 2.0 } else if app.theme.square { 0.0 } else { 8.0 };
         let info = self.info.now();
         let _ = app.gfx.paint(surface, s, |g| g.clip(rc(x, y, wide, h), || {
             // quase transparente, so para o mouse contar em toda a pilula
@@ -340,11 +340,11 @@ impl Widget {
                         let f = i as f64;
                         let wave = (time * (4.0 + (i % 4) as f64) + f * 1.7).sin().abs();
                         let bar = if app.m.playing { 2.0 + (h - 14.0) * (1.0 - (f - 5.0).abs() / 7.0) * wave } else { 2.0 };
-                        g.rect(rc(rx + 31.0 - 24.2 + f * 4.4 + 1.2, mid - bar / 2.0, 2.0, bar), 0.0, app.accent, ra * self.eq.now() * if i % 3 == 1 { 1.0 } else { 0.7 });
+                        g.rect(rc(rx + 31.0 - 24.2 + f * 4.4 + 1.2, mid - bar / 2.0, 2.0, bar), 0.0, th.accent, ra * self.eq.now() * if i % 3 == 1 { 1.0 } else { 0.7 });
                     }
                 }
                 for (i, hit) in [Hit::Prev, Hit::Play, Hit::Next].into_iter().enumerate() {
-                    app.button(g, hit, self.hot == hit, rx + 1.0 + 20.0 * i as f64 + 10.0, mid, ra * self.controls_a.now());
+                    app.button(g, th, hit, self.hot == hit, rx + 1.0 + 20.0 * i as f64 + 10.0, mid, ra * self.controls_a.now());
                 }
             }
 
@@ -352,7 +352,7 @@ impl Widget {
             let ly = y + h - if glass { 3.0 } else { 1.0 } - lh;
             let la = info * self.line_a.now();
             g.rect(rc(tx, ly, lw, lh), 0.0, th.text, la * 0.16);
-            g.rect(rc(tx, ly, lw * app.m.part(), lh), 0.0, app.accent, la);
+            g.rect(rc(tx, ly, lw * app.m.part(), lh), 0.0, th.accent, la);
 
             if glass && let Some(r) = &app.ring {
                 let c = pt(x + h / 2.0, y + h / 2.0);
@@ -360,10 +360,10 @@ impl Widget {
                 g.moved(Matrix3x2::rotation_around(turn, c), || g.picture(r, rc(x + 1.0, y + 1.0, h - 2.0, h - 2.0), 0.0, 1.0));
             }
             let ca = self.cover_a.now();
-            app.logo(g, x + h / 2.0, y + h / 2.0, if glass { h * 0.5 } else { h * 0.62 }, 1.0 - ca);
+            app.logo(g, th, x + h / 2.0, y + h / 2.0, if glass { h * 0.5 } else { h * 0.62 }, 1.0 - ca);
             if let Some(b) = &self.cover {
                 let c = px((h - pic) / 2.0);
-                g.picture(b, rc(x + c, y + c, pic, pic), if glass { h } else if th.square { 0.0 } else { 4.0 }, ca);
+                g.picture(b, rc(x + c, y + c, pic, pic), if glass { h } else if app.theme.square { 0.0 } else { 4.0 }, ca);
             }
         }));
         surface.show(self.hwnd, self.x, self.y, self.root.now());
@@ -513,7 +513,7 @@ impl Card {
             g.border(all, r, th.line, 1.0);
             let big = rc(11.0, 11.0, 96.0, 96.0);
             let br = if th.square { 0.0 } else { 6.0 };
-            match &self.cover { Some(b) => g.picture(b, big, br, 1.0), None => { g.rect(big, br, th.hover, 1.0); app.logo(g, 59.0, 59.0, 40.0, 0.6) } }
+            match &self.cover { Some(b) => g.picture(b, big, br, 1.0), None => { g.rect(big, br, th.hover, 1.0); app.logo(g, &th.ink(app.accent), 59.0, 59.0, 40.0, 0.6) } }
             let mut y = 11.0;
             g.write(&self.texts[0], 119.0, y, th.text, 1.0, false);
             y += self.texts[0].as_ref().map_or(17.0, |t| t.rows().min(2.0) * 17.0) + 3.0;
@@ -525,7 +525,7 @@ impl Card {
                 g.write(&now, 119.0, ty, app.accent, 1.0, false);
                 g.write(&end, 269.0 - e.width, ty, th.dim, 1.0, false);
             }
-            for (i, hit) in BUTTONS.into_iter().enumerate() { app.button(g, hit, self.hot == hit, 11.0 + 51.6 * (i as f64 + 0.5), 128.0, 1.0) }
+            for (i, hit) in BUTTONS.into_iter().enumerate() { app.button(g, &th.ink(app.accent), hit, self.hot == hit, 11.0 + 51.6 * (i as f64 + 0.5), 128.0, 1.0) }
         });
         surface.show(self.hwnd, self.pos.0, self.pos.1, self.a.now());
         unsafe { if !IsWindowVisible(self.hwnd).as_bool() { let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE); let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } }
@@ -704,11 +704,11 @@ impl Menu {
 
 /// Icones dos botoes: aceso = ligado; apagado = o player nao deixa agora.
 impl App {
-    pub fn button(&self, g: &Gfx, hit: Hit, hot: bool, x: f64, y: f64, a: f64) {
+    pub fn button(&self, g: &Gfx, ink: &Ink, hit: Hit, hot: bool, x: f64, y: f64, a: f64) {
         if a <= 0.0 { return }
         let (m, i) = (&self.m, &self.icons);
         let (on, can) = match hit { Hit::Shuffle => (m.shuffle, m.can_shuffle), Hit::Repeat => (m.repeat != Repeat::Off, m.can_repeat), Hit::Prev => (false, m.can_prev), Hit::Next => (false, m.can_next), _ => (false, true) };
-        let color = if on || hot && can { self.accent } else { self.theme.text };
+        let color = if on || hot && can { ink.accent } else { ink.text };
         let a = a * if !can { 0.3 } else if on || hot { 1.0 } else { 0.75 };
         match hit {
             Hit::Prev => g.shape(&i.prev, x - 4.5, y - 4.5, 1.0, color, a, None),
@@ -723,11 +723,11 @@ impl App {
     }
 
     /// Simbolo do player no lugar da capa, enquanto ela nao chega.
-    pub fn logo(&self, g: &Gfx, x: f64, y: f64, size: f64, a: f64) {
+    pub fn logo(&self, g: &Gfx, ink: &Ink, x: f64, y: f64, size: f64, a: f64) {
         if a <= 0.0 { return }
         let (k, x, y) = (size / 20.0, x - size / 2.0, y - size / 2.0);
-        if !self.m.spotify() { return g.shape(&self.icons.note, x, y, k, self.theme.text, a, None) }
-        g.rect(rc(x, y, size, size), size, self.theme.text, a);
-        for (p, w) in self.icons.logo.iter().zip([2.0, 1.7, 1.4]) { g.shape(p, x, y, k, self.theme.bg, a, Some(w)) }
+        if !self.m.spotify() { return g.shape(&self.icons.note, x, y, k, ink.text, a, None) }
+        g.rect(rc(x, y, size, size), size, ink.text, a);
+        for (p, w) in self.icons.logo.iter().zip([2.0, 1.7, 1.4]) { g.shape(p, x, y, k, ink.bg, a, Some(w)) }
     }
 }

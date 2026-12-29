@@ -1,5 +1,5 @@
 //! Liga tudo: janelas, avisos do Windows, atalhos e o que cada item do menu faz.
-use crate::{backdrop, bars, cover, customize, design::*, gfx::*, hotkeys, media::{self, Snap}, settings, theme::{self, Rgb, Theme}, volume, widget::*};
+use crate::{backdrop, bars, cover, customize, design::*, gfx::*, hotkeys, media::{self, Snap}, settings, theme::{self, Ink, Rgb, Theme}, volume, widget::*};
 use std::{cell::RefCell, process::{Child, Command}, sync::{Arc, atomic::{AtomicIsize, Ordering::Relaxed}}, time::{Duration, Instant}};
 use windows::{Win32::{Foundation::*, Graphics::{Direct2D::*, Gdi::*}, System::{LibraryLoader::GetModuleHandleW, Threading::*}, UI::{Controls::WM_MOUSELEAVE, Input::KeyboardAndMouse::*, Shell::ShellExecuteW, WindowsAndMessaging::*}}, core::*};
 
@@ -13,7 +13,7 @@ const SLOW: usize = 2;
 pub struct Icons { pub prev: ID2D1PathGeometry, pub next: ID2D1PathGeometry, pub play: ID2D1PathGeometry, pub pause: ID2D1PathGeometry, pub arrow: ID2D1PathGeometry, pub note: ID2D1PathGeometry, pub logo: [ID2D1PathGeometry; 3], pub shuffle: Option<Text>, pub repeat: Option<Text>, pub once: Option<Text> }
 
 pub struct App {
-    pub gfx: Gfx, pub m: Arc<Snap>, pub theme: Theme, pub accent: Rgb, pub glass: bool, pub font: String, pub icons: Icons, pub ring: Option<ID2D1Bitmap>,
+    pub gfx: Gfx, pub m: Arc<Snap>, pub theme: Theme, pub accent: Rgb, pub bar: Ink, pub glass: bool, pub font: String, pub icons: Icons, pub ring: Option<ID2D1Bitmap>,
     pub started: Instant, pub hidden: bool, main: HWND, wheel: i32,
     // janelas emprestadas para fora durante o uso delas
     card: RefCell<Card>, menu: RefCell<Menu>, menu_on: bool, back: Back,
@@ -53,7 +53,7 @@ impl App {
             logo: [p("M4.2,7.2 Q10.5,5.2 16,8.2")?, p("M4.9,10.6 Q10.2,9 14.9,11.5")?, p("M5.5,13.8 Q10,12.5 13.8,14.6")?],
             shuffle: sign("\u{E8B1}"), repeat: sign("\u{E8EE}"), once: sign("\u{E8ED}"),
         };
-        let mut a = App { gfx: g, m: Default::default(), theme: Theme::default(), accent: Rgb(0, 0, 0), glass: false, font: String::new(), icons, ring: None, started: Instant::now(), hidden: false, main, wheel: 0, card: Card::new(card).into(), menu: Menu::new(menu, sub).into(), menu_on: false, back: Back::default() };
+        let mut a = App { gfx: g, m: Default::default(), theme: Theme::default(), accent: Rgb(0, 0, 0), bar: Ink::default(), glass: false, font: String::new(), icons, ring: None, started: Instant::now(), hidden: false, main, wheel: 0, card: Card::new(card).into(), menu: Menu::new(menu, sub).into(), menu_on: false, back: Back::default() };
         a.look();
         Ok(a)
     }
@@ -61,10 +61,11 @@ impl App {
     /// Le o estilo escolhido e as cores da barra; true quando algo mudou.
     fn look(&mut self) -> bool {
         let (t, glass) = (theme::load(), settings::glass());
-        let accent = if settings::cover_color() { self.m.color.map(|c| cover::readable(c, t.bg)) } else { None }.unwrap_or(t.accent);
-        if t == self.theme && glass == self.glass && accent == self.accent { return false }
+        let from_cover = |bg, own| if settings::cover_color() { self.m.color.map(|c| cover::readable(c, bg)) } else { None }.unwrap_or(own);
+        let (accent, bar) = (from_cover(t.bg, t.accent), Ink { accent: from_cover(t.bar.bg, t.bar.accent), ..t.bar });
+        if t == self.theme && glass == self.glass && accent == self.accent && bar == self.bar { return false }
         self.font = self.gfx.font(&t.fonts);
-        (self.theme, self.glass, self.accent) = (t, glass, accent);
+        (self.theme, self.glass, self.accent, self.bar) = (t, glass, accent, bar);
         self.ring = if glass { self.gfx.bitmap(&cover::ring(160)) } else { None };
         true
     }

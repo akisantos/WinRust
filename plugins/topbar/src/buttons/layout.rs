@@ -74,10 +74,10 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
         let compact_n = lead + i32::from(!sl) + idle_pins;
         let right_edge = row_stop - sc(8);
         let base_left = if xp_start { 0 } else { sc(GEAR_X.0) } + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
-        let start_reserve = if xp_start { sc(94) + gap } else if sl { icon_max + gap } else { 0 };
+        let start_reserve = if xp_start { crate::paint::winxp::start_w() + gap } else if sl { icon_max + gap } else { 0 };
         let avail = (right_edge - (base_left + start_reserve)).max(1);
         let (bw, lw) = compute_widths(avail, gap, compact_n, labeled_n, icon_min, icon_max, label_max, fit_mode());
-        let start_w = if xp_start { sc(94) } else { bw };
+        let start_w = if xp_start { crate::paint::winxp::start_w() } else { bw };
         let (start_left_x, gear_x) = if sl {
             let sx = if xp_start { 0 } else { sc(GEAR_X.0) };
             (sx, sx + start_w + gap)

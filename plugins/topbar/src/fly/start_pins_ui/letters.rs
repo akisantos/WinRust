@@ -17,7 +17,8 @@ pub(in crate::fly) struct LetterCell {
 pub(in crate::fly) fn start_letters_active() -> bool {
     START_LETTERS.get()
         && !crate::mac()
-        && !matches!(style(), i18n::style::Style::Win7 | i18n::style::Style::WinXp)
+        && style() != i18n::style::Style::Win7
+        && !crate::winxp()
         && QUERY.with_borrow(|q| q.is_empty())
         && !ime::composing()
         && OPEN_PIN_GROUP.get().is_none()
@@ -317,7 +318,7 @@ mod tests {
 
     #[test]
     fn start_rects_emit_clickable_headers_and_letter_grid_jump_and_dismissal() {
-        if crate::mac() || crate::win7() {
+        if crate::mac() || crate::named_buttons() {
             return;
         }
         struct Restore {

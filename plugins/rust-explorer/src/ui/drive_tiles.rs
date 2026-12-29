@@ -55,11 +55,16 @@ pub(crate) unsafe fn leave(list: HWND) {
 }
 
 /// The usage bar of a drive like Windows' "This PC": accent, red once the drive is more than 90 % full.
-pub(crate) unsafe fn usage_bar(dc: HDC, bar: RECT, back: u32, (free, total): (u64, u64)) {
+pub(crate) unsafe fn usage_bar(dc: HDC, bar: RECT, back: u32, cap: (u64, u64)) {
+    usage_bar_in(dc, bar, mix(back, pal().text, 0.12), pal().accent, cap);
+}
+
+/// The same bar in its own colours: `ink` on `track` (a row filled with the accent hides an accent bar).
+pub(crate) unsafe fn usage_bar_in(dc: HDC, bar: RECT, track: u32, ink: u32, (free, total): (u64, u64)) {
     let (h, used) = (bar.bottom - bar.top, 1.0 - free as f32 / total as f32);
-    fill(dc, bar, mix(back, pal().text, 0.12), h);
+    fill(dc, bar, track, h);
     let w = ((bar.right - bar.left) as f32 * used) as i32;
-    fill(dc, rc(bar.left, bar.top, bar.left + w.max(h), bar.bottom), if used > 0.9 { winrust_common::style::BAD } else { pal().accent }, h);
+    fill(dc, rc(bar.left, bar.top, bar.left + w.max(h), bar.bottom), if used > 0.9 { winrust_common::style::BAD } else { ink }, h);
 }
 
 /// "56 GB free of 238 GB"

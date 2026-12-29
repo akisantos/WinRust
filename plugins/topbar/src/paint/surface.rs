@@ -254,12 +254,18 @@ pub(crate) unsafe fn bar_alpha_for(hwnd: HWND) -> u8 { atmosphere::bar_alpha_for
 
 /// Vertical inset of the bar's buttons from the bar's top and bottom edges; the Windows 7 style is a little lower.
 pub(crate) fn bar_btn_inset() -> i32 {
-    sc(if winxp() { 4 } else if win7() { 5 } else { 4 })
+    sc(if low_bar() { 2 } else if win7() { 5 } else { 4 })
 }
 
 /// Corner radius of the bar's app buttons.
 pub(crate) fn bar_btn_rad() -> i32 {
     sc(if winxp() { 5 } else if win7() { 7 } else { 8 })
+}
+
+/// Air above and below a button's icon, and how far icon and label sit above the middle to clear the running-app mark
+/// (the low XP buttons have no mark).
+pub(crate) fn bar_icon_air() -> (i32, i32) {
+    if low_bar() { (sc(3), 0) } else { (sc(4), sc(2)) }
 }
 
 /// Distance from a button's bottom edge to the running-app mark.

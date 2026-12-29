@@ -57,8 +57,8 @@ pub use menus::{
 };
 pub use own::{OwnStyle, set_own_style, tools_style, try_set_tools_style};
 pub use palette::{
-    BAD, COLOR_NAMES, GOOD, MAC_LIGHT, PALS, Pal, WARN, card, custom_colors, icon_ink, mix, on_accent, pal,
-    reset_custom, rgb, set_custom_color, try_reset_custom, try_set_custom_color,
+    BAD, COLOR_NAMES, GOOD, MAC_LIGHT, PALS, Pal, PalScope, WARN, card, custom_colors, icon_ink, mix, on_accent, pal,
+    reset_custom, rgb, scope, set_custom_color, try_reset_custom, try_set_custom_color,
 };
 pub use screens::{Parts, ScreenDock, bar_screens, lend, save_screen_dock, screen_dock, screen_docks, shared_cfg, shared_parts};
 pub use storage::{SHARED_FILES, data_dir, data_file, is_writable, write_atomic_bytes};
@@ -94,11 +94,12 @@ pub enum Style {
     Lagoon,     // deep turquoise, dark, with soft glows
     Caelestia,  // a side bar on the left inside a rounded screen frame, coloured from the wallpaper
     WinXp,      // Windows XP Luna Blue: cream controls, glossy blue taskbar, green Start pill, Tahoma
+    WinXpDark,  // the same shapes at night: charcoal controls, a midnight taskbar, the green Start pill kept
 }
 
 pub const DEFAULT: Style = Style::WinXp;
 
-pub const ALL: [Style; 16] = [Style::Normal, Style::Terminal, Style::Dock, Style::Tiling, Style::Road, Style::Ruby, Style::Win98, Style::Win7, Style::Win7Dark, Style::Win11Light, Style::Win11Dark, Style::Mac, Style::Sakura, Style::Lagoon, Style::Caelestia, Style::WinXp];
+pub const ALL: [Style; 17] = [Style::Normal, Style::Terminal, Style::Dock, Style::Tiling, Style::Road, Style::Ruby, Style::Win98, Style::Win7, Style::Win7Dark, Style::Win11Light, Style::Win11Dark, Style::Mac, Style::Sakura, Style::Lagoon, Style::Caelestia, Style::WinXp, Style::WinXpDark];
 
 impl Style {
     pub fn name(self) -> &'static str {
@@ -119,6 +120,7 @@ impl Style {
             Style::Win11Dark => "win11-dark",
             Style::Mac => "oxid",
             Style::WinXp => "winxp",
+            Style::WinXpDark => "winxp-dark",
         }
     }
     /// The name the user sees.
@@ -132,6 +134,7 @@ impl Style {
             Style::Ruby => crate::t!("Рубин", "Ruby", ar: "ياقوتي", ja: "ルビー", pt: "Rubi", zh: "红宝石", es: "Rubí", de: "Rubin", fr: "Rubis", tr: "Yakut", tw: "紅寶石", ko: "루비", uk: "Рубін", pl: "Rubin"),
             Style::Win98 => "Windows 98",
             Style::WinXp => "Windows XP",
+            Style::WinXpDark => crate::t!("Windows XP (тёмная)", "Windows XP Dark", ar: "Windows XP داكن", ja: "Windows XP ダーク", pt: "Windows XP escuro", zh: "Windows XP 深色", es: "Windows XP oscuro", tw: "Windows XP 深色", uk: "Windows XP (темна)", de: "Windows XP (dunkel)", pl: "Windows XP (ciemny)"),
             Style::Win7 => "Windows 7",
             Style::Win7Dark => crate::t!("Windows 7 (тёмная)", "Windows 7 Dark", ar: "Windows 7 داكن", ja: "Windows 7 ダーク", pt: "Windows 7 escuro", zh: "Windows 7 深色", es: "Windows 7 oscuro", tw: "Windows 7 深色", uk: "Windows 7 (темна)", de: "Windows 7 (dunkel)", pl: "Windows 7 (ciemny)"),
             Style::Win11Light => crate::t!("Windows 11 (светлая)", "Windows 11 Light", ar: "Windows 11 فاتح", ja: "Windows 11 ライト", pt: "Windows 11 claro", zh: "Windows 11 浅色", es: "Windows 11 claro", tw: "Windows 11 淺色", uk: "Windows 11 (світла)", de: "Windows 11 (hell)", pl: "Windows 11 (jasny)"),
@@ -151,6 +154,9 @@ impl Style {
         if t.eq_ignore_ascii_case("xp") {
             return Style::WinXp;
         }
+        if t.eq_ignore_ascii_case("xp-dark") {
+            return Style::WinXpDark;
+        }
         ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(t)).unwrap_or(DEFAULT)
     }
     /// Square corners everywhere: the user's choice, else the style's own.
@@ -166,9 +172,9 @@ impl Style {
     pub fn is_win7(self) -> bool {
         matches!(self, Style::Win7 | Style::Win7Dark)
     }
-    /// The Windows XP Luna Blue look.
+    /// The Windows XP look family: Luna Blue and its dark version share every shape; `winxp::of` has the colours.
     pub fn is_winxp(self) -> bool {
-        self == Style::WinXp
+        matches!(self, Style::WinXp | Style::WinXpDark)
     }
     /// Frosted glass: the bar and its panels blur what is behind them (DWM acrylic), drawn on black that DWM keys out.
     pub fn glass(self) -> bool {
@@ -344,6 +350,36 @@ mod tests {
         assert_eq!(Style::parse("neon"), Style::WinXp);
         assert!(Style::WinXp.is_winxp() && Style::WinXp.light() && !Style::WinXp.beta() && !Style::WinXp.glass());
         assert_eq!(PALS.len(), ALL.len());
+    }
+
+    #[test]
+    fn winxp_dark_is_the_dark_look_of_the_winxp_family() {
+        assert_eq!(Style::parse("WINXP-DARK"), Style::WinXpDark);
+        assert_eq!(Style::parse("xp-dark"), Style::WinXpDark);
+        assert!(Style::WinXpDark.is_winxp() && !Style::WinXpDark.light() && !Style::WinXpDark.is_win7());
+        assert!(!square_with(Style::WinXpDark, Corners::Style) && !Style::WinXpDark.beta() && !Style::WinXpDark.glass());
+        assert_ne!(winxp::of(Style::WinXp), winxp::of(Style::WinXpDark));
+    }
+
+    /// Each text the XP painters draw against the surface under it (WCAG contrast; 4.5 is AA for normal text).
+    #[test]
+    fn winxp_texts_can_be_read_on_their_surfaces() {
+        let lum = |c: u32| {
+            let ch = |s: u32| { let v = ((c >> s) & 255) as f64 / 255.0; if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) } };
+            0.2126 * ch(0) + 0.7152 * ch(8) + 0.0722 * ch(16)
+        };
+        let contrast = |a: u32, b: u32| { let (a, b) = (lum(a), lum(b)); (a.max(b) + 0.05) / (a.min(b) + 0.05) };
+        for s in [Style::WinXp, Style::WinXpDark] {
+            let (x, p, bar) = (winxp::of(s), &PALS[ALL.iter().position(|&v| v == s).unwrap()], winxp::taskbar_pal(s));
+            for (what, ink, under) in [
+                ("text", p.text, p.bg), ("caption", p.dim, p.bg), ("taskbar", bar.text, bar.bg), ("minimized", bar.dim, x.task_act_bot),
+                ("Start list", x.menu_left_ink, x.menu_left_bg), ("Start hint", x.menu_left_dim, x.menu_left_bg),
+                ("Start links", x.menu_right_ink, x.menu_right_bg), ("selected row", rgb(255, 255, 255), x.select),
+                ("task pane link", x.pane_link, x.pane_card), ("drive space", x.pane_dim, x.pane_card), ("title", rgb(255, 255, 255), x.caption_blue),
+            ] {
+                assert!(contrast(ink, under) >= 4.4, "{s:?} {what}: {:.2}", contrast(ink, under));
+            }
+        }
     }
 
     #[test]

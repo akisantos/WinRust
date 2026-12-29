@@ -726,7 +726,7 @@ mod tile_tests {
         POWER_MENU.set(true);
         let start_rects = rects(Kind::Start);
         assert!(start_rects.iter().all(|(rc, _)| rc.right > rc.left && rc.bottom > rc.top));
-        if !crate::win7() {
+        if !crate::start_win7() {
             assert!(!start_rects.iter().any(|(_, a)| matches!(a, Act::Power(_))));
         } else {
             assert!(!start_rects.iter().any(|(_, a)| *a == Act::PowerMenuClose));

@@ -69,12 +69,16 @@ pub(crate) fn link_rect(j: usize, w: i32) -> RECT {
 
 /// How many links fit in the right column above the shut-down button.
 pub(crate) fn link_count(h: i32, total: usize) -> usize {
-    let avail = shutdown_rect(WIN7_W, h).top - sc(8) - sc(link_top());
+    let end = shutdown_rect(WIN7_W, h).top.min(sc(content_bottom(h)));
+    let avail = end - sc(8) - sc(link_top());
     ((avail / sc(LINK_H).max(1)).max(0) as usize).min(total)
 }
 
-/// The shut-down split button rect at bottom right, above the footer.
+/// The shut-down split button rect at bottom right, above the footer; on Windows XP it stands on the blue footer bar.
 pub(super) fn shutdown_rect(w: i32, h: i32) -> RECT {
+    if crate::winxp() {
+        return RECT { left: right_x(), top: sc(h - XP_FOOTER_H + FOOTER_PAD), right: right_edge(w), bottom: sc(h - FOOTER_PAD) };
+    }
     let bottom = sc(content_bottom(h));
     RECT { left: right_x(), top: bottom - sc(SHUTDOWN_H), right: right_edge(w), bottom }
 }

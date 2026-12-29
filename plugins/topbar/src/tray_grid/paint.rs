@@ -8,7 +8,7 @@ pub(crate) unsafe fn paint_system_h(dc: HDC, l: &Layout, hot: i32, top: i32, bot
     let cell = |x: i32, len: i32| RECT { left: x, top, right: x + len, bottom: bot };
     let mid = (top + bot) / 2;
     let tb = RECT { left: l.sys.0, top, right: l.sys.1, bottom: bot };
-    let ink = crate::paint::bar_text_ink();
+    let ink = pal().text;
     let h_base = crate::paint::tray_hover_base();
     let h_col = crate::paint::tray_hover_color(tray::hover::color());
     let lw = sc(lang_slot());

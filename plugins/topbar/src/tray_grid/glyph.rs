@@ -246,7 +246,9 @@ pub(crate) unsafe fn ink_glyph(dc: HDC, s: &str, cell: RECT, color: u32) -> (i32
 /// Draws tray text with its visible ink centered vertically on `r` (compensating for font ascent/descent).
 pub(crate) unsafe fn ink_text(dc: HDC, s: &str, r: RECT, color: u32, flags: u32) {
     let mut tm: TEXTMETRICW = zeroed();
-    let dy = if GetTextMetricsW(dc, &mut tm) != 0 {
+    let dy = if low_bar() {
+        0 // one line of text all along the bar: level with the clock and the button names
+    } else if GetTextMetricsW(dc, &mut tm) != 0 {
         ink_text_dy(tm.tmDescent, tm.tmInternalLeading)
     } else {
         0

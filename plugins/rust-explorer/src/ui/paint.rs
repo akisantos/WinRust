@@ -141,7 +141,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
         let (picked, pulled) = drag.map_or((false, false), |d| (d.from == i, d.from == i && d.outside && (l.tabs.len() > 1 || !d.target.is_null())));
         // the dragged tab is dimmed in its old place (or lit while it is being pulled out into a new window)
         if winxp::is_xp() && !pulled && !picked {
-            let tab_bg = if on { rgb(255, 255, 255) } else { mix(pal().bg, pal().hover, th) };
+            let tab_bg = if on { listbg() } else { mix(pal().bg, pal().hover, th) };
             fill(dc, *t, tab_bg, sc(5));
             winxp::paint_tab_accent(dc, *t, on);
         } else {

@@ -198,15 +198,15 @@ pub(super) fn resolve_ui_face(
         s if s.mono() => {
             if is_cjk(lang) && installed("Noto Serif SC") { "Noto Serif SC" } else { "Consolas" }
         }
-        Style::Win98 | Style::WinXp => if installed("Tahoma") { "Tahoma" } else { sans() },
+        Style::Win98 | Style::WinXp | Style::WinXpDark => if installed("Tahoma") { "Tahoma" } else { sans() },
         Style::Mac => mac(),
         _ => sans(),
     }
 }
 
-/// The Windows XP title/header face: Trebuchet MS when installed, else the current UI face.
+/// The Windows XP title/header face: Trebuchet MS when installed, else the current UI face. A UI font the user picked wins.
 pub fn xp_title_face() -> &'static str {
-    if font_family_installed("Trebuchet MS") { "Trebuchet MS" } else { ui_face() }
+    if custom_ui_font().is_none() && font_family_installed("Trebuchet MS") { "Trebuchet MS" } else { ui_face() }
 }
 
 /// The UI font of `s`: an installed custom UI font always wins across every style.

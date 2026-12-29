@@ -75,7 +75,7 @@ pub use drives::{command_row, FAVORITES, MAPDRIVE, drive_rows, drive_text, nav_d
 pub(crate) use drives::*;
 pub use nav_sections::{nav_init, section_folded, set_section_folded, Section};
 pub(crate) use nav_sections::*;
-pub(crate) use drive_tiles::{free_text, usage_bar};
+pub(crate) use drive_tiles::{free_text, usage_bar, usage_bar_in};
 pub use nav_layout::{layout_children};
 pub(crate) use nav_layout::*;
 pub(crate) use nav_paint::*;

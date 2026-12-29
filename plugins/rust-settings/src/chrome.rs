@@ -152,7 +152,7 @@ pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed
     if winrust_common::style::style().is_winxp() {
         use winrust_common::style;
         let white = rgb(255, 255, 255);
-        let xp = &style::winxp::gradient_row;
+        let (x, xp) = (style::winxp::cur(), &style::winxp::gradient_row);
         let p = |v: i32| v * a.dpi / 96;
         let pad = p(4).max(3);
         unsafe {
@@ -160,11 +160,11 @@ pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed
                 for (h, r) in buttons(cw, a.dpi) {
                     let b = RECT { left: r.left + pad, top: r.top + pad + p(2), right: r.right - pad, bottom: r.bottom - pad };
                     let (top, bot) = if h == HTCLOSE {
-                        (style::winxp::CLOSE_RED_TOP, style::winxp::CLOSE_RED_BOT)
+                        (x.close_red_top, x.close_red_bot)
                     } else {
-                        (style::winxp::BTN_BLUE_TOP, style::winxp::BTN_BLUE_BOT)
+                        (x.btn_blue_top, x.btn_blue_bot)
                     };
-                    let hi = if h == HTCLOSE { style::winxp::CLOSE_RED_HI } else { style::winxp::BTN_BLUE_HI };
+                    let hi = if h == HTCLOSE { x.close_red_hi } else { x.btn_blue_hi };
                     let boost = if held == h { -0.15 } else if hot == h { 0.18 } else { 0.0 };
                     let (top, bot) = if boost > 0.0 {
                         (style::mix(top, white, boost), style::mix(bot, white, boost * 0.7))
@@ -173,7 +173,7 @@ pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed
                     } else {
                         (top, bot)
                     };
-                    glass::fill_rounded_on(g, b, white, 0.95, p(6));
+                    glass::fill_rounded_on(g, b, white, if style::style().light() { 0.95 } else { 0.35 }, p(6));
                     let inner = RECT { left: b.left + 1, top: b.top + 1, right: b.right - 1, bottom: b.bottom - 1 };
                     glass::fill_rounded_on(g, inner, bot, 1.0, p(4));
                     let half = (inner.bottom - inner.top) / 2;

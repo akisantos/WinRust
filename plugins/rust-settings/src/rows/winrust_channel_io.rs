@@ -82,7 +82,7 @@ pub(super) fn settings_dialog_theme() -> DialogTheme {
         bg: t.bg, card: t.card, sep: t.sep, hover: t.hover, accent: t.accent,
         fg: t.fg, dim: t.dim, light: t.light, square: t.square, glass: t.glass,
         glows: st.glows(), accent_primary_buttons: true,
-        use_style_backdrop: matches!(st, winrust_common::style::Style::Road | winrust_common::style::Style::Ruby | winrust_common::style::Style::Terminal | winrust_common::style::Style::Win98 | winrust_common::style::Style::WinXp),
+        use_style_backdrop: matches!(st, winrust_common::style::Style::Road | winrust_common::style::Style::Ruby | winrust_common::style::Style::Terminal | winrust_common::style::Style::Win98 | winrust_common::style::Style::WinXp | winrust_common::style::Style::WinXpDark),
     }
 }
 

@@ -103,6 +103,7 @@ impl Format {
 
 pub(crate) fn render(t: &SYSTEMTIME, original: (String, String), side: bool) -> (String, String) {
     let f = CURRENT.get();
+    if !side && low_bar() && !f.inline { return (Format { date_first: false, ..f }.render(t, original).0, String::new()); } // one line, the time
     // On a narrow side bar the single line is drawn turned along the bar (see paint/side_clock.rs); on a wide side bar
     // with titles, and on a horizontal bar, it stays horizontal. No reason to drop the option on the side bar any more.
     Format { week: f.week && !side, inline: f.inline, ..f }.render(t, original)
@@ -111,7 +112,8 @@ pub(crate) fn render(t: &SYSTEMTIME, original: (String, String), side: bool) -> 
 // The width reservation follows the displayed format, not the live digits.
 pub(crate) fn width_key() -> [u8; 3] {
     let f = CURRENT.get();
-    [f.hour, f.date, f.seconds as u8 | (f.weekday as u8) << 1 | (f.inline as u8) << 2 | (f.date_first as u8) << 3 | (f.week as u8) << 4]
+    let time_only = low_bar() && !f.inline; // the time is the first line then, whatever the order of the two
+    [f.hour, f.date, f.seconds as u8 | (f.weekday as u8) << 1 | ((f.inline || time_only) as u8) << 2 | (time_only as u8) << 5 | (f.date_first as u8) << 3 | (f.week as u8) << 4]
 }
 /// Whether the clock is set to "One line".
 pub(crate) fn one_line() -> bool {

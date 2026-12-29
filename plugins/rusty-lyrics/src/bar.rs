@@ -54,7 +54,8 @@ pub struct Look {
 
 impl Look {
     fn now() -> Look {
-        let &Pal { bg, line, hover, text, dim, .. } = style::pal();
+        let s = style::style();
+        let &Pal { bg, line, hover, text, dim, .. } = if s.is_winxp() { style::winxp::taskbar_pal(s) } else { style::pal() }; // the XP bar is blue under a light palette
         Look { bg, line, hover, text, dim, square: style::style().square(), face: style::ui_face() }
     }
 }

@@ -45,7 +45,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     NAV.with_borrow(|n| {
         let here = n.iter().enumerate().filter(|(_, it)| !it.path.as_os_str().is_empty() && is_inside(&cur, &it.path.to_string_lossy().to_lowercase())).max_by_key(|(_, it)| (it.path.as_os_str().len(), it.glyph != FAVORITE_GLYPH)).map(|(i, _)| i);
         for (i, it, y) in pane_rows(n, cr.bottom, NAVSCROLL.get()) {
-            if this_pc(&it.path) { fill(dc, rc(sc(12), y, cr.right - sc(12), y + 1), pal().line, 0); }
+            if !xp && this_pc(&it.path) { fill(dc, rc(sc(12), y, cr.right - sc(12), y + 1), pal().line, 0); }
             if it.path.as_os_str().is_empty() {
                 paint_heading(dc, it, i, y, right, hot, pin_hot, f_head, f_glyph);
                 continue;
@@ -75,7 +75,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             } else {
                 SelectObject(dc, f_glyph);
                 let ink = if xp {
-                    if here == Some(i) { rgb(255, 255, 255) } else { winxp::PANE_LINK }
+                    if here == Some(i) { rgb(255, 255, 255) } else { winxp::colors().pane_link }
                 } else {
                     label.filter(|_| inset > 0).unwrap_or_else(|| mix(pal().dim, pal().accent, ta))
                 };
@@ -92,16 +92,20 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             }
             if let Some(c) = label.filter(|_| inset == 0) { spot(dc, end - sc(8), (line.top + line.bottom) / 2, c); end -= sc(18); }
             let row_ink = if xp {
-                if here == Some(i) { rgb(255, 255, 255) } else if hot == i as i32 { rgb(66, 142, 255) } else { winxp::PANE_LINK }
+                if here == Some(i) { rgb(255, 255, 255) } else if hot == i as i32 { winxp::colors().pane_link_hot } else { winxp::colors().pane_link }
             } else {
                 mix(pal().dim, pal().text, ta.max(th))
             };
             text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), row_ink, DT_LEFT);
             if let Some(drive) = it.cap {
                 let bar = rc(r.left + sc(48), y + sc(spacing.nav_bar), r.right - sc(14), y + sc(spacing.nav_bar + 4));
-                usage_bar(dc, bar, pal().bg, drive);
+                if xp && here == Some(i) {
+                    usage_bar_in(dc, bar, mix(winxp::colors().select, 0, 0.3), rgb(225, 238, 255), drive);
+                } else {
+                    usage_bar(dc, bar, if xp { winxp::colors().pane_card } else { pal().bg }, drive);
+                }
                 SelectObject(dc, f_small);
-                let dim_ink = if xp && here == Some(i) { rgb(225, 238, 255) } else if xp { rgb(50, 74, 128) } else { pal().dim };
+                let dim_ink = if xp && here == Some(i) { rgb(225, 238, 255) } else if xp { winxp::colors().pane_dim } else { pal().dim };
                 text(dc, &free_text(drive), rc(bar.left, bar.bottom + sc(1), r.right - sc(8), y + hgt - sc(2)), dim_ink, DT_LEFT);
             }
             if let Some(ref sec) = drag_sec {

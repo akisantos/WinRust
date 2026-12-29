@@ -34,7 +34,7 @@ pub fn ui_font() -> HFONT {
 fn face(s: Style) -> &'static str {
     match s {
         Style::Terminal => "Consolas",
-        Style::Win98 | Style::WinXp => "Tahoma",
+        Style::Win98 | Style::WinXp | Style::WinXpDark => "Tahoma",
         _ => "Segoe UI",
     }
 }
@@ -198,7 +198,7 @@ fn apply(main: HWND) {
     unsafe {
         // 20 dark title bar, 35 caption colour, 36 caption text (the last two are Windows 11 only, ignored elsewhere)
         let (caption, caption_text) = if style::style().is_winxp() {
-            (style::winxp::CAPTION_BLUE, style::rgb(255, 255, 255))
+            (style::winxp::cur().caption_blue, style::rgb(255, 255, 255))
         } else if GetPropW(main, w("wr-strip").as_ptr()).is_null() {
             (p.bg, p.text)
         } else {

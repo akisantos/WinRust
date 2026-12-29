@@ -16,6 +16,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
         EndPaint(hwnd, &ps);
         return;
     }
+    let _ink = crate::paint::bar_scope();
     let alpha = bar_alpha_for(hwnd);
     let per_pixel = alpha < 255;
     let dib = per_pixel || crate::dim::enabled();
@@ -84,6 +85,7 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
     let (side, kept) = right(hwnd);
     let slots = slots(cr.right, &list, side.width());
     let rad = bar_btn_rad();
+    let (air, lift) = crate::paint::bar_icon_air();
     BTNS.with_borrow(|btns| {
         for (slot, &i) in list.iter().enumerate() {
             let Some(b) = btns.get(i) else { continue };
@@ -95,7 +97,7 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
             let att = !act && flash_phase() && flashing_in(&b.wins);
             let xp = crate::winxp();
             if xp && i == 0 {
-                crate::paint::winxp::paint_start_button(dc, RECT { left: x, top: 0, right: x + bw, bottom: cr.bottom }, hv(0, hot == 0), 0.0, f_bold);
+                crate::paint::winxp::paint_start_button(dc, RECT { left: x, top: 0, right: x + bw, bottom: cr.bottom }, hv(0, hot == 0), 0.0);
                 continue;
             }
             if xp {
@@ -124,15 +126,13 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
             let ic = if ic.is_null() { b.wins.first().map_or(ic, |&w| icon_of(w)) } else { ic };
             let ic = crisp_icon(b, ic);
             if labeled {
-                let isz = icon_px().min(labeled_icon_cap()).min((bot - top - sc(8)).max(sc(12)));
+                let isz = icon_px().min(labeled_icon_cap()).min((bot - top - 2 * air).max(sc(12)));
                 let (pl, gl) = bar_label_pad();
                 let ix = x + pl;
-                task_icon(dc, ic, ix, mid - isz / 2 - sc(1), isz, att, &b.wins);
+                task_icon(dc, ic, ix, mid - isz / 2 - lift / 2, isz, att, &b.wins);
                 let min = b.wins.iter().all(|&w| IsIconic(w) != 0);
-                let tc = if xp {
-                    if act || att { crate::paint::bar_text_ink() } else if min { crate::paint::bar_dim_ink() } else { crate::paint::bar_text_ink() }
-                } else if act || att { pal().text } else if min { mix(pal().dim, pal().text, 0.3) } else { mix(pal().text, pal().dim, 0.15) };
-                text(dc, &b.title, RECT { left: ix + isz + gl, top, right: x + bw - pl, bottom: bot - sc(2) }, tc, DT_LEFT);
+                let tc = if act || att { pal().text } else if min { mix(pal().dim, pal().text, 0.3) } else { mix(pal().text, pal().dim, 0.15) };
+                text(dc, &b.title, RECT { left: ix + isz + gl, top, right: x + bw - pl, bottom: bot - lift }, tc, DT_LEFT);
                 if !xp {
                     let pw = if act { sc(24) } else { sc(8) };
                     let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
@@ -140,7 +140,7 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
                 }
             } else {
                 let isz = bar_compact_icon().min(bw - sc(6));
-                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - sc(2), isz, att, &b.wins);
+                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - lift, isz, att, &b.wins);
                 if !away && !b.wins.is_empty() {
                     let pw = if act { sc(18) } else { sc(6) };
                     app_pill(dc, RECT { left: x + (bw - pw) / 2, top: bot - bar_mark_gap(), right: x + (bw + pw) / 2, bottom: bot - sc(1) }, bw, &b.wins, if act || att { pal().accent } else { pal().dim }, act || att);
@@ -152,19 +152,23 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
         search::paint(dc, RECT { left, top, right: left + len, bottom: bot }, hot == SEARCH, f_glyph);
     }
 
+    if crate::winxp() {
+        crate::paint::winxp::paint_tray_well(dc, cr.right - side.width(), cr.right, cr.bottom);
+    }
+
     if side.tray {
         let cell = |k: usize| {
             let left = side.tray_x(cr.right, k);
             RECT { left, top, right: left + side.cell, bottom: bot }
         };
-        glow(dc, CHEV, hot == CHEV, cell(0), pal().bg, tray::hover::color(), sc(8));
+        glow(dc, CHEV, hot == CHEV, cell(0), crate::paint::tray_hover_base(), crate::paint::tray_hover_color(tray::hover::color()), sc(8));
         text(dc, if at_top() { "⌄" } else { "⌃" }, cell(0), pal().dim, DT_CENTER);
         let size = sc(crate::tray::tray_px());
         TAPPS.with_borrow(|t| {
             for (k, &i) in kept.iter().enumerate() {
                 let Some(app) = t.get(i) else { continue };
                 if hot == TAPP + k as i32 {
-                    fill(dc, cell(k + 1), tray::hover::color(), sc(8));
+                    fill(dc, cell(k + 1), crate::paint::tray_hover_color(tray::hover::color()), sc(8));
                 }
                 let bounds = tray_icon_bounds(cr, &side, k, size);
                 icon_contrast::draw_tray(dc, bounds.left, bounds.top, app.icon, size);
@@ -178,10 +182,9 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
         glow(dc, CLOCK, hot == CLOCK, cb, crate::paint::tray_hover_base(), crate::paint::tray_hover_color(tray::hover::color()), sc(8));
         let (tm, dt) = clock_texts();
         SelectObject(dc, f_bold);
-        text(dc, &tm, RECT { bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) }, ..cb }, crate::paint::bar_text_ink(), DT_CENTER);
+        text(dc, &tm, RECT { bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) }, ..cb }, pal().text, DT_CENTER);
         SelectObject(dc, f_small);
-        let dt_col = if crate::winxp() { crate::paint::bar_dim_ink() } else { mix(pal().dim, pal().text, 0.35) };
-        text(dc, &dt, RECT { top: mid - sc(1), ..cb }, dt_col, DT_CENTER);
+        text(dc, &dt, RECT { top: mid - sc(1), ..cb }, mix(pal().dim, pal().text, 0.35), DT_CENTER);
     }
 
     if side.widgets_w > 0 {

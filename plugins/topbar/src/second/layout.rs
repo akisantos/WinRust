@@ -207,7 +207,7 @@ pub(super) unsafe fn slots(width: i32, list: &[usize], side: i32) -> Vec<(i32, i
     if vert() {
         return fit::side_slots(width, list.len(), side, bar_gap(), icon_px(), icon_air(), sc(16), i18n::style::align_left());
     }
-    if !crate::bar_labels() || (!crate::uncombine() && !crate::win7()) {
+    if !crate::bar_labels() || (!crate::uncombine() && !crate::named_buttons()) {
         return row_slots(width, list.len(), gap, sc(16), sc(BTN_W + crate::spacing_delta()), side, i18n::style::align_left());
     }
     let own = crate::opt(crate::Opt::OwnMonitor) != 0;
@@ -217,16 +217,21 @@ pub(super) unsafe fn slots(width: i32, list: &[usize], side: i32) -> Vec<(i32, i
             .collect()
     });
     let labeled_n = labeled.iter().filter(|&&on| on).count() as i32;
-    let compact_n = labeled.len() as i32 - labeled_n;
-    let avail = (width - side - 2 * gap).max(1);
+    // the XP Start pill stands in the corner, outside the row of buttons, as on the main bar
+    let pill = if crate::winxp() && list[0] == 0 { crate::paint::winxp::start_w() } else { 0 };
+    let compact_n = labeled.len() as i32 - labeled_n - i32::from(pill > 0);
+    let avail = (width - side - 2 * gap - pill).max(1);
     let (icon_min, icon_max, label_max) = bar_button_limits(); // the main bar's, so both follow the style and bar size
     let (bw, lw) = crate::compute_widths(avail, gap, compact_n, labeled_n, icon_min, icon_max, label_max, false);
     let row_w = compact_n * bw + labeled_n * lw + (labeled.len() as i32 - 1).max(0) * gap;
     let right_limit = width - side - gap - row_w;
     let mut cur = if i18n::style::align_left() { gap } else { ((width - row_w) / 2).min(right_limit).max(gap) };
+    if pill > 0 { cur = pill + gap; }
     labeled
         .into_iter()
-        .map(|on| {
+        .enumerate()
+        .map(|(slot, on)| {
+            if pill > 0 && slot == 0 { return (0, pill); }
             let w_i = if on { lw } else { bw };
             let out = (cur, w_i);
             cur += w_i + gap;

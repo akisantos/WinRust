@@ -109,6 +109,10 @@ unsafe fn win7_orb_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
 pub(crate) unsafe fn start_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
     match resolve_start_logo(opt(Opt::StartLogo), win7()) {
         ResolvedStartLogo::Custom if start_icon::draw(dc, r, hover, press) => {}
+        _ if winxp() => {
+            let s = navigation_px(r).unwrap_or(sc(20)).min(r.right - r.left - sc(4)).min(r.bottom - r.top - sc(4)).max(sc(8));
+            super::winxp::draw_xp_flag(dc, (r.left + r.right - s) / 2, (r.top + r.bottom - s) / 2, s);
+        }
         ResolvedStartLogo::Custom if win7() => win7_orb_logo(dc, r, hover, press),
         ResolvedStartLogo::Custom | ResolvedStartLogo::Win11 => win11_logo(dc, r, hover, press),
         ResolvedStartLogo::Win7Orb => win7_orb_logo(dc, r, hover, press),

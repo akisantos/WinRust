@@ -110,9 +110,9 @@ pub(super) unsafe fn fit_content_w() -> Option<i32> {
     // Reserving the wrong one left the bar narrower than the row it holds and its last buttons under the tray
     // chevron and the widget pills (#540, #1915). Labeled buttons are accounted for separately below.
     let compact_w = fit::compact_reserve(show_labels(), icon_slot, fit::compact_width(icon_px(), icon_air()));
-    let left = sc(GEAR_X.0)
+    let left = if winxp() && show_labels() { crate::paint::winxp::start_w() + gap } else { sc(GEAR_X.0)
         + if start_left { compact_w + gap } else { 0 }
-        + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
+        + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 } };
     let right = sc(6) + clock_w() + sc(4) + sc(32) * power_keys().len() as i32
         + sc(4) + sys_w() + widgets::width() + argus::width() + sc(24) * tray_count() as i32 + sc(16)
         + sc(i32::from(win7() && !vert()) * showdesk_w()); // the strip is right of the clock (buttons.rs layout)
@@ -157,11 +157,18 @@ pub(super) fn icon_sc(v: i32) -> i32 {
     sc((v as f32 * i18n::style::icon_size() as f32 / 100.0).round() as i32).max(1)
 }
 
+/// The Windows XP bar along the top or bottom is about half as high as the others: 16 px icons and one line of clock.
+pub(super) fn low_bar() -> bool {
+    winxp() && !vert()
+}
+
 pub(super) fn bar_h() -> i32 {
     if mac_dock() {
         return mac::bar_height();
     }
-    let d = [-6, 0, 8, -12][i18n::style::bar_size() as usize % 4]; // small / normal / large / very small
+    let size = i18n::style::bar_size() as usize % 4; // small / normal / large / very small
+    if low_bar() { return sc([24, 26, 32, 22][size]); }
+    let d = [-6, 0, 8, -12][size];
     if vert() { sc(fit::side_width(d, side_titles())) } else { sc(BAR_H + d) }
 }
 

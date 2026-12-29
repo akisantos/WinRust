@@ -69,7 +69,7 @@ pub(crate) fn reload_aurora() {
 
 /// Whether `style` supports the Aurora backdrop at all: White road, Ruby, Terminal, Windows 98 and Windows XP keep their own.
 pub(crate) fn aurora_style_for(style: Style) -> bool {
-    !matches!(style, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::WinXp)
+    !matches!(style, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::WinXp | Style::WinXpDark)
 }
 
 /// Whether `style` renders the Aurora gradient given the user's `aurora_on` toggle.
@@ -160,19 +160,19 @@ unsafe fn draw_back(like: HDC, key: Key, t: &Theme) -> Option<Back> {
         }
         with_canvas(dc, |g| {
             let line = if t.light { 0.10 } else { 0.13 };
-            if style == Style::WinXp {
+            if style.is_winxp() {
                 // Soft Luna pale-blue sidebar gradient keeps dark text crisp and readable.
-                let xp = &style::winxp::gradient_row;
+                let (x, xp) = (style::winxp::of(style), &style::winxp::gradient_row);
                 for y in 0..ch {
-                    let c = xp(style::winxp::SIDE_TOP, style::winxp::SIDE_BOT, y, ch);
+                    let c = xp(x.side_top, x.side_bot, y, ch);
                     fill_rounded_on(g, RECT { left: 0, top: y, right: side, bottom: y + 1 }, c, 1.0, 0);
                 }
-                fill_rounded_on(g, RECT { left: side, right: side + 1, ..all }, style::winxp::PANE_BG_TOP, 1.0, 0);
+                fill_rounded_on(g, RECT { left: side, right: side + 1, ..all }, x.pane_bg_top, 1.0, 0);
                 fill_rounded_on(g, RECT { left: side + 1, top: p(HEAD) - 1, right: cw, bottom: p(HEAD) }, t.fg, line, 0);
                 // Luna Blue top accent strip across the window header edge.
                 let bar_h = p(4).max(3);
-                fill_rounded_on(g, RECT { left: 0, top: 0, right: cw, bottom: bar_h }, style::winxp::CAPTION_BLUE, 1.0, 0);
-                fill_rounded_on(g, RECT { left: 0, top: bar_h, right: cw, bottom: bar_h + 1 }, style::winxp::CAPTION_BLUE_END, 1.0, 0);
+                fill_rounded_on(g, RECT { left: 0, top: 0, right: cw, bottom: bar_h }, x.caption_blue, 1.0, 0);
+                fill_rounded_on(g, RECT { left: 0, top: bar_h, right: cw, bottom: bar_h + 1 }, x.caption_blue_end, 1.0, 0);
             } else {
                 if matte.is_none() {
                     fill_rounded_on(g, RECT { right: side, ..all }, if t.light { WHITE } else { t.fg }, if t.light { 0.30 } else { 0.055 }, 0);
@@ -239,7 +239,7 @@ mod tests {
     fn use_aurora_respects_style_and_toggle() {
         for s in style::ALL {
             assert!(!use_aurora(s, false), "aurora disabled must turn off {s:?}");
-            let expected_on = !matches!(s, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::WinXp);
+            let expected_on = !matches!(s, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::WinXp | Style::WinXpDark);
             assert_eq!(use_aurora(s, true), expected_on, "aurora enabled for {s:?}");
         }
     }

@@ -286,7 +286,7 @@ pub(super) fn needs_theme_refresh(
     if last_style != current_style {
         return true;
     }
-    if matches!(current_style, winrust_common::style::Style::Win98 | winrust_common::style::Style::WinXp) {
+    if current_style == winrust_common::style::Style::Win98 || current_style.is_winxp() {
         return false;
     }
     follows_changed_theme(mode, dark, system_dark)
