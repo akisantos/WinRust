@@ -62,19 +62,49 @@ fn win98_theme() -> Theme {
     }
 }
 
-/// Whether the WinRust Windows 98 style overrides the light / dark choice, which then does nothing (#2771).
+/// Windows XP Luna Blue: white list, cream nav/panel, Luna blue accent, whatever the light / dark choice says.
+fn winxp_theme() -> Theme {
+    let p = winrust_common::style::pal();
+    let rgb = |c: u32| Rgb(c as u8, (c >> 8) as u8, (c >> 16) as u8);
+    Theme {
+        dark: false,
+        bg: Rgb(255, 255, 255),
+        nav: rgb(p.bg),
+        panel: rgb(p.bg),
+        text: rgb(p.text),
+        dim: rgb(p.dim),
+        border: rgb(p.line),
+        sel: rgb(p.active),
+        hover: rgb(p.hover),
+        accent: rgb(p.accent),
+        heat0: Rgb(220, 234, 252),
+        heat1: Rgb(92, 148, 224),
+        warn: Rgb(178, 110, 0),
+        bad: Rgb(201, 49, 26),
+    }
+}
+
+/// Whether the WinRust Windows 98 or Windows XP style overrides the light / dark choice, which then does nothing (#2771).
 pub fn theme_fixed() -> bool {
-    winrust_common::style::style() == winrust_common::style::Style::Win98
+    matches!(winrust_common::style::style(), winrust_common::style::Style::Win98 | winrust_common::style::Style::WinXp)
 }
 
 /// Shown in place of the light / dark choice while `theme_fixed`.
 pub fn theme_fixed_note() -> &'static str {
-    winrust_common::t!("Цвета задаёт стиль Windows 98", "The Windows 98 style sets the colors", ar: "نمط Windows 98 يحدد الألوان", ja: "色は Windows 98 スタイルで決まります", pt: "As cores são definidas pelo estilo Windows 98", zh: "颜色由 Windows 98 风格决定", es: "Los colores los define el estilo Windows 98", de: "Die Farben legt der Windows 98-Stil fest", fr: "Les couleurs sont définies par le style Windows 98", tr: "Renkleri Windows 98 stili belirler", tw: "色彩由 Windows 98 風格決定", ko: "색상은 Windows 98 스타일이 정합니다", uk: "Кольори задає стиль Windows 98", pl: "Kolory określa styl Windows 98")
+    if winrust_common::style::style() == winrust_common::style::Style::WinXp {
+        winrust_common::t!("Цвета задаёт стиль Windows XP", "The Windows XP style sets the colors", ar: "نمط Windows XP يحدد الألوان", ja: "色は Windows XP スタイルで決まります", pt: "As cores são definidas pelo estilo Windows XP", zh: "颜色由 Windows XP 风格决定", es: "Los colores los define el estilo Windows XP", de: "Die Farben legt der Windows XP-Stil fest", fr: "Les couleurs sont définies par le style Windows XP", tr: "Renkleri Windows XP stili belirler", tw: "色彩由 Windows XP 風格決定", ko: "색상은 Windows XP 스타일이 정합니다", uk: "Кольори задає стиль Windows XP", pl: "Kolory określa styl Windows XP")
+    } else {
+        winrust_common::t!("Цвета задаёт стиль Windows 98", "The Windows 98 style sets the colors", ar: "نمط Windows 98 يحدد الألوان", ja: "色は Windows 98 スタイルで決まります", pt: "As cores são definidas pelo estilo Windows 98", zh: "颜色由 Windows 98 风格决定", es: "Los colores los define el estilo Windows 98", de: "Die Farben legt der Windows 98-Stil fest", fr: "Les couleurs sont définies par le style Windows 98", tr: "Renkleri Windows 98 stili belirler", tw: "色彩由 Windows 98 風格決定", ko: "색상은 Windows 98 스타일이 정합니다", uk: "Кольори задає стиль Windows 98", pl: "Kolory określa styl Windows 98")
+    }
 }
 
 /// What the window wears.
 pub fn current_theme(dark: bool) -> Theme {
-    if theme_fixed() { win98_theme() } else { theme(dark) }
+    match winrust_common::style::style() {
+        winrust_common::style::Style::Win98 => win98_theme(),
+        winrust_common::style::Style::WinXp => winxp_theme(),
+        _ => theme(dark),
+    }
 }
 
 pub fn theme(dark: bool) -> Theme {

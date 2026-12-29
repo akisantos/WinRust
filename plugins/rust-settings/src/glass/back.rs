@@ -67,9 +67,9 @@ pub(crate) fn reload_aurora() {
     AURORA_CACHE.store(u8::MAX, Relaxed);
 }
 
-/// Whether `style` supports the Aurora backdrop at all: White road, Ruby, Terminal and Windows 98 keep their own.
+/// Whether `style` supports the Aurora backdrop at all: White road, Ruby, Terminal, Windows 98 and Windows XP keep their own.
 pub(crate) fn aurora_style_for(style: Style) -> bool {
-    !matches!(style, Style::Road | Style::Ruby | Style::Terminal | Style::Win98)
+    !matches!(style, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::WinXp)
 }
 
 /// Whether `style` renders the Aurora gradient given the user's `aurora_on` toggle.
@@ -160,11 +160,26 @@ unsafe fn draw_back(like: HDC, key: Key, t: &Theme) -> Option<Back> {
         }
         with_canvas(dc, |g| {
             let line = if t.light { 0.10 } else { 0.13 };
-            if matte.is_none() {
-                fill_rounded_on(g, RECT { right: side, ..all }, if t.light { WHITE } else { t.fg }, if t.light { 0.30 } else { 0.055 }, 0);
+            if style == Style::WinXp {
+                // Soft Luna pale-blue sidebar gradient keeps dark text crisp and readable.
+                let xp = &style::winxp::gradient_row;
+                for y in 0..ch {
+                    let c = xp(style::winxp::SIDE_TOP, style::winxp::SIDE_BOT, y, ch);
+                    fill_rounded_on(g, RECT { left: 0, top: y, right: side, bottom: y + 1 }, c, 1.0, 0);
+                }
+                fill_rounded_on(g, RECT { left: side, right: side + 1, ..all }, style::winxp::PANE_BG_TOP, 1.0, 0);
+                fill_rounded_on(g, RECT { left: side + 1, top: p(HEAD) - 1, right: cw, bottom: p(HEAD) }, t.fg, line, 0);
+                // Luna Blue top accent strip across the window header edge.
+                let bar_h = p(4).max(3);
+                fill_rounded_on(g, RECT { left: 0, top: 0, right: cw, bottom: bar_h }, style::winxp::CAPTION_BLUE, 1.0, 0);
+                fill_rounded_on(g, RECT { left: 0, top: bar_h, right: cw, bottom: bar_h + 1 }, style::winxp::CAPTION_BLUE_END, 1.0, 0);
+            } else {
+                if matte.is_none() {
+                    fill_rounded_on(g, RECT { right: side, ..all }, if t.light { WHITE } else { t.fg }, if t.light { 0.30 } else { 0.055 }, 0);
+                }
+                fill_rounded_on(g, RECT { left: side, right: side + 1, ..all }, t.fg, line, 0);
+                fill_rounded_on(g, RECT { left: side + 1, top: p(HEAD) - 1, right: cw, bottom: p(HEAD) }, t.fg, line, 0);
             }
-            fill_rounded_on(g, RECT { left: side, right: side + 1, ..all }, t.fg, line, 0);
-            fill_rounded_on(g, RECT { left: side + 1, top: p(HEAD) - 1, right: cw, bottom: p(HEAD) }, t.fg, line, 0);
         });
         GdiFlush(); // the pixels are read back by the copies below
         Some(back)
@@ -224,7 +239,7 @@ mod tests {
     fn use_aurora_respects_style_and_toggle() {
         for s in style::ALL {
             assert!(!use_aurora(s, false), "aurora disabled must turn off {s:?}");
-            let expected_on = !matches!(s, Style::Road | Style::Ruby | Style::Terminal | Style::Win98);
+            let expected_on = !matches!(s, Style::Road | Style::Ruby | Style::Terminal | Style::Win98 | Style::WinXp);
             assert_eq!(use_aurora(s, true), expected_on, "aurora enabled for {s:?}");
         }
     }

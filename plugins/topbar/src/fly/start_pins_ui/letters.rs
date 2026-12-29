@@ -17,7 +17,7 @@ pub(in crate::fly) struct LetterCell {
 pub(in crate::fly) fn start_letters_active() -> bool {
     START_LETTERS.get()
         && !crate::mac()
-        && style() != i18n::style::Style::Win7
+        && !matches!(style(), i18n::style::Style::Win7 | i18n::style::Style::WinXp)
         && QUERY.with_borrow(|q| q.is_empty())
         && !ime::composing()
         && OPEN_PIN_GROUP.get().is_none()

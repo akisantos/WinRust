@@ -8,30 +8,35 @@ pub(crate) fn win7() -> bool {
     style().is_win7()
 }
 
+/// Windows XP Luna Blue look: glossy blue taskbar, flush-left green Start pill, cyan tray, two-column XP Start menu.
+pub(crate) fn winxp() -> bool {
+    style().is_winxp()
+}
+
 /// The Aero look of the Windows 7 style: a glass bar, a round Start orb and a tile under each running app. The
 /// Win7 dark style has the same taskbar and Start menu without them.
 pub(crate) fn win7_aero() -> bool {
     style() == Style::Win7
 }
 
-/// Windows 7 two-column Start menu: always on in the Windows 7 style, or opt-in on any other style.
-pub(crate) fn start_win7() -> bool { start_win7_of(win7(), opt(Opt::StartWin7)) }
+/// Two-column Start menu: always on in Windows 7 and XP styles, or opt-in on any other style.
+pub(crate) fn start_win7() -> bool { start_win7_of(win7() || winxp(), opt(Opt::StartWin7)) }
 pub(crate) fn start_win7_of(style_win7: bool, opt_val: u32) -> bool { style_win7 || opt_val != 0 }
 /// macOS Start layout: active in the macOS style unless the Windows 7 Start menu is enabled.
 pub(crate) fn start_mac() -> bool { start_mac_of(mac(), start_win7()) }
 pub(crate) fn start_mac_of(is_mac: bool, is_win7: bool) -> bool { is_mac && !is_win7 }
 
-/// Whether the Settings gear shows at the bar's left end. The Windows 7 style keeps it in the tools dropdown.
+/// Whether the Settings gear shows at the bar's left end. Windows 7 and XP keep the left corner clean.
 pub(crate) fn gear_on_bar() -> bool {
-    opt(Opt::NoGear) == 0 && !win7()
+    opt(Opt::NoGear) == 0 && !win7() && !winxp()
 }
 
 /// Bar button width limits in bar pixels for the current style and bar size: (smallest compact, largest compact,
-/// largest labeled). The Windows 7 style is slimmer, so more of the taskbar fits on one row.
+/// largest labeled). Windows 7 and XP are slimmer, so more of the taskbar fits on one row.
 pub(crate) fn bar_button_limits() -> (i32, i32, i32) {
     let s = i18n::style::bar_size() as usize % 4;
-    if win7() {
-        (sc(14), sc(36 + [-4, 0, 6, -8][s]), sc(124 + [-12, 0, 16, -20][s]))
+    if win7() || winxp() {
+        (sc(14), sc(36 + [-4, 0, 6, -8][s]), sc(140 + [-12, 0, 16, -20][s]))
     } else {
         (sc(16), sc(44 + [-6, 0, 8, -12][s] + spacing_delta()), sc(160 + [-12, 0, 20, -24][s]))
     }
@@ -39,7 +44,7 @@ pub(crate) fn bar_button_limits() -> (i32, i32, i32) {
 
 /// Gap between the bar's app buttons.
 pub(crate) fn bar_gap() -> i32 {
-    sc(if side_titles() { 2 } else if win7() { 3 } else { 4 })
+    sc(if side_titles() { 2 } else if win7() || winxp() { 3 } else { 4 })
 }
 
 /// Whether app buttons draw their title. `Titles` always does (vertical bars of the second monitors too),
@@ -54,15 +59,15 @@ pub(crate) fn labels_of(mode: ButtonMode, style_win7: bool, side_titles: bool, v
 }
 
 /// Whether the main bar's buttons get a label and a wide slot: the never-combine option on any style, and
-/// always in Win7, where grouped icons are the one thing Windows 7's own taskbar never showed.
+/// always in Win7 and WinXp.
 pub(crate) fn show_labels() -> bool {
-    !vert() && labels_of(button_mode(), win7(), side_titles(), false)
+    !vert() && labels_of(button_mode(), win7() || winxp(), side_titles(), false)
 }
 
 /// The same for a bar on the second monitors, which draws vertical rows too: `Titles` and the wide side bar
 /// keep their labels there, `Icons` stays icon-only.
 pub(crate) fn bar_labels() -> bool {
-    labels_of(button_mode(), win7(), side_titles(), vert())
+    labels_of(button_mode(), win7() || winxp(), side_titles(), vert())
 }
 
 /// The width the show-desktop strip at the bar's right end takes in logical px (12 like Windows 7's own).

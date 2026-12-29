@@ -23,6 +23,7 @@ mod strip;
 mod surface;
 mod vertical;
 mod win7;
+pub(crate) mod winxp;
 #[cfg(test)]
 mod paint_tests;
 
@@ -48,6 +49,7 @@ pub(crate) use surface::{
     bar_compact_icon, bar_fonts, bar_label_pad, bar_mark_gap, composite_pixel, frame_buffer, key_of, layer, present, take_background,
 };
 pub(crate) use win7::win7_layer;
+pub(crate) use winxp::{bar_dim_ink, bar_text_ink, tray_hover_base, tray_hover_color, winxp_layer};
 #[cfg(test)]
 pub(crate) use icons::parse_mark_colors;
 #[cfg(test)]

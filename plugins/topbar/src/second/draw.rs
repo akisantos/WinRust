@@ -32,7 +32,9 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     let [f_txt, f_small, f_glyph, f_bold] = bar_fonts();
     let of = SelectObject(dc, f_txt);
     let p = pal();
-    if crate::win7() {
+    if crate::winxp() {
+        crate::paint::winxp_layer(dc, cr);
+    } else if crate::win7() {
         crate::paint::win7_layer(dc, cr); // the same Windows 7 pane as the main bar's, hairline included
     } else {
         if i18n::style::atmos::current().is_some() {
@@ -91,7 +93,16 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
             let labeled = crate::bar_labels() && i > 0 && !away && !b.wins.is_empty() && bw > sc(60);
             let act = !away && b.wins.contains(&fg);
             let att = !act && flash_phase() && flashing_in(&b.wins);
-            if att {
+            let xp = crate::winxp();
+            if xp && i == 0 {
+                crate::paint::winxp::paint_start_button(dc, RECT { left: x, top: 0, right: x + bw, bottom: cr.bottom }, hv(0, hot == 0), 0.0, f_bold);
+                continue;
+            }
+            if xp {
+                if !b.wins.is_empty() || hot == i as i32 {
+                    crate::paint::winxp::paint_task_button(dc, r, act, if hot == i as i32 { 1.0 } else { 0.0 }, 0.0, att);
+                }
+            } else if att {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), rad);
             } else if act {
                 fill(dc, r, mix(pal().active, pal().accent, 0.12), rad);
@@ -118,11 +129,15 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
                 let ix = x + pl;
                 task_icon(dc, ic, ix, mid - isz / 2 - sc(1), isz, att, &b.wins);
                 let min = b.wins.iter().all(|&w| IsIconic(w) != 0);
-                let tc = if act || att { pal().text } else if min { mix(pal().dim, pal().text, 0.3) } else { mix(pal().text, pal().dim, 0.15) };
+                let tc = if xp {
+                    if act || att { crate::paint::bar_text_ink() } else if min { crate::paint::bar_dim_ink() } else { crate::paint::bar_text_ink() }
+                } else if act || att { pal().text } else if min { mix(pal().dim, pal().text, 0.3) } else { mix(pal().text, pal().dim, 0.15) };
                 text(dc, &b.title, RECT { left: ix + isz + gl, top, right: x + bw - pl, bottom: bot - sc(2) }, tc, DT_LEFT);
-                let pw = if act { sc(24) } else { sc(8) };
-                let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
-                app_mark(dc, RECT { left: x + (bw - pw) / 2, top: bot - bar_mark_gap(), right: x + (bw + pw) / 2, bottom: bot - sc(1) }, bw, &b.wins, col, act || att, false);
+                if !xp {
+                    let pw = if act { sc(24) } else { sc(8) };
+                    let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
+                    app_mark(dc, RECT { left: x + (bw - pw) / 2, top: bot - bar_mark_gap(), right: x + (bw + pw) / 2, bottom: bot - sc(1) }, bw, &b.wins, col, act || att, false);
+                }
             } else {
                 let isz = bar_compact_icon().min(bw - sc(6));
                 task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - sc(2), isz, att, &b.wins);
@@ -160,12 +175,13 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
 
     if side.clock {
         let cb = RECT { left: cr.right - side.clock_w, top, right: cr.right - sc(6), bottom: bot };
-        glow(dc, CLOCK, hot == CLOCK, cb, pal().bg, tray::hover::color(), sc(8));
+        glow(dc, CLOCK, hot == CLOCK, cb, crate::paint::tray_hover_base(), crate::paint::tray_hover_color(tray::hover::color()), sc(8));
         let (tm, dt) = clock_texts();
         SelectObject(dc, f_bold);
-        text(dc, &tm, RECT { bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) }, ..cb }, pal().text, DT_CENTER);
+        text(dc, &tm, RECT { bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) }, ..cb }, crate::paint::bar_text_ink(), DT_CENTER);
         SelectObject(dc, f_small);
-        text(dc, &dt, RECT { top: mid - sc(1), ..cb }, mix(pal().dim, pal().text, 0.35), DT_CENTER);
+        let dt_col = if crate::winxp() { crate::paint::bar_dim_ink() } else { mix(pal().dim, pal().text, 0.35) };
+        text(dc, &dt, RECT { top: mid - sc(1), ..cb }, dt_col, DT_CENTER);
     }
 
     if side.widgets_w > 0 {

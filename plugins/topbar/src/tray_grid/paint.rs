@@ -8,9 +8,12 @@ pub(crate) unsafe fn paint_system_h(dc: HDC, l: &Layout, hot: i32, top: i32, bot
     let cell = |x: i32, len: i32| RECT { left: x, top, right: x + len, bottom: bot };
     let mid = (top + bot) / 2;
     let tb = RECT { left: l.sys.0, top, right: l.sys.1, bottom: bot };
+    let ink = crate::paint::bar_text_ink();
+    let h_base = crate::paint::tray_hover_base();
+    let h_col = crate::paint::tray_hover_color(tray::hover::color());
     let lw = sc(lang_slot());
     if lw > 0 {
-        glow(dc, LANG, hot == LANG, cell(tb.left, lw), pal().bg, pal().hover, sc(8));
+        glow(dc, LANG, hot == LANG, cell(tb.left, lw), h_base, h_col, sc(8));
     }
     let devs = crate::devbat::list();
     let (pct, ac) = BAT.get();
@@ -22,26 +25,26 @@ pub(crate) unsafe fn paint_system_h(dc: HDC, l: &Layout, hot: i32, top: i32, bot
         press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)),
     );
     if has_grp && (tg > 0.01 || pg > 0.0) {
-        fill(dc, grp, mix(mix(pal().bg, tray::hover::color(), tg), pal().accent, 0.5 * pg), sc(8));
+        fill(dc, grp, mix(mix(h_base, h_col, tg), pal().accent, 0.5 * pg), sc(8));
     }
     if lw > 0 {
         SelectObject(dc, f_bold);
-        paint_language(dc, cell(tb.left, lw), pal().text);
+        paint_language(dc, cell(tb.left, lw), ink);
     }
     let themed = opt(Opt::SystemIcons) != 0;
     let icon_side = glyph_px_for_dpi(display_scale(), g.icon);
     let mut x = tb.left + lw;
     if nw > 0 {
-        if !(themed && crate::status::themes::network(dc, x + nw / 2, mid, icon_side, pal().text)) {
+        if !(themed && crate::status::themes::network(dc, x + nw / 2, mid, icon_side, ink)) {
             let (ng, nc) = net_glyph(net());
-            ink_glyph(dc, ng, cell(x, nw), nc.unwrap_or(pal().text));
+            ink_glyph(dc, ng, cell(x, nw), nc.unwrap_or(ink));
         }
         x += nw;
     }
     if vw > 0 {
-        if !(themed && crate::status::themes::speaker(dc, x + vw / 2, mid, icon_side, pal().text)) {
+        if !(themed && crate::status::themes::speaker(dc, x + vw / 2, mid, icon_side, ink)) {
             let (vol, muted) = VOL.get();
-            ink_glyph(dc, vol_glyph(vol, muted), cell(x, vw), if muted { BAD } else { pal().text });
+            ink_glyph(dc, vol_glyph(vol, muted), cell(x, vw), if muted { BAD } else { ink });
         }
         x += vw;
     }
@@ -49,20 +52,20 @@ pub(crate) unsafe fn paint_system_h(dc: HDC, l: &Layout, hot: i32, top: i32, bot
     let gap_px = sc(g.gap);
     let pct_px = sc(g.pct);
     if pct >= 0 {
-        let col = battery_color(pct, ac, SAVER.load(Relaxed), pal().text);
+        let col = battery_color(pct, ac, SAVER.load(Relaxed), ink);
         if !(themed && crate::status::themes::battery(dc, x + slot_px / 2, mid, icon_side, col)) {
             ink_glyph(dc, bat_glyph(pct, ac), cell(x, slot_px), col);
         }
         if opt(Opt::NoBatteryPct) == 0 {
             SelectObject(dc, f_txt);
-            ink_text(dc, &format!("{pct}%"), cell(x + slot_px + gap_px, pct_px), pal().text, DT_LEFT);
+            ink_text(dc, &format!("{pct}%"), cell(x + slot_px + gap_px, pct_px), ink, DT_LEFT);
         }
         x += sc(g.bat);
     }
     for d in devs {
-        ink_glyph(dc, d.glyph, cell(x, slot_px), pal().text);
+        ink_glyph(dc, d.glyph, cell(x, slot_px), ink);
         SelectObject(dc, f_txt);
-        ink_text(dc, &format!("{}%", d.pct), cell(x + slot_px + gap_px, pct_px), if d.pct <= 15 { BAD } else { pal().text }, DT_LEFT);
+        ink_text(dc, &format!("{}%", d.pct), cell(x + slot_px + gap_px, pct_px), if d.pct <= 15 { BAD } else { ink }, DT_LEFT);
         x += sc(g.dev);
     }
 }

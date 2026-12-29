@@ -198,10 +198,15 @@ pub(super) fn resolve_ui_face(
         s if s.mono() => {
             if is_cjk(lang) && installed("Noto Serif SC") { "Noto Serif SC" } else { "Consolas" }
         }
-        Style::Win98 => if installed("Tahoma") { "Tahoma" } else { sans() },
+        Style::Win98 | Style::WinXp => if installed("Tahoma") { "Tahoma" } else { sans() },
         Style::Mac => mac(),
         _ => sans(),
     }
+}
+
+/// The Windows XP title/header face: Trebuchet MS when installed, else the current UI face.
+pub fn xp_title_face() -> &'static str {
+    if font_family_installed("Trebuchet MS") { "Trebuchet MS" } else { ui_face() }
 }
 
 /// The UI font of `s`: an installed custom UI font always wins across every style.
@@ -257,11 +262,13 @@ mod tests {
         for bad in [None, Some(""), Some("   "), Some("Missing Font")] {
             assert_eq!(resolve_ui_face(Style::Terminal, bad, Lang::En, only_tahoma, || "Segoe UI", || "Inter"), "Consolas");
             assert_eq!(resolve_ui_face(Style::Win98, bad, Lang::En, only_tahoma, || "Segoe UI", || "Inter"), "Tahoma");
+            assert_eq!(resolve_ui_face(Style::WinXp, bad, Lang::En, only_tahoma, || "Segoe UI", || "Inter"), "Tahoma");
             assert_eq!(resolve_ui_face(Style::Mac, bad, Lang::En, only_tahoma, || "Segoe UI", || "Inter"), "Inter");
             assert_eq!(resolve_ui_face(Style::Normal, bad, Lang::En, only_tahoma, || "Segoe UI", || "Inter"), "Segoe UI");
         }
-        // Win98 falls back to sans if Tahoma is unavailable.
+        // Win98 and WinXp fall back to sans if Tahoma is unavailable.
         assert_eq!(resolve_ui_face(Style::Win98, None, Lang::En, |_| false, || "Segoe UI", || "Inter"), "Segoe UI");
+        assert_eq!(resolve_ui_face(Style::WinXp, None, Lang::En, |_| false, || "Segoe UI", || "Inter"), "Segoe UI");
     }
 
     #[test]

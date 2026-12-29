@@ -73,7 +73,7 @@ impl Look {
         let p = self.colors;
         let face = if self.style == style() || winrust_common::style::custom_ui_font().is_some() { ui_face() }
             else if self.style.mono() { "Consolas" }
-            else if self.style == Style::Win98 { "Tahoma" }
+            else if matches!(self.style, Style::Win98 | Style::WinXp) { "Tahoma" }
             else if self.style == Style::Mac { winrust_common::style::mac_face() }
             else { winrust_common::style::sans_face() };
         let label = canvas.font(face, sc(14), 400);

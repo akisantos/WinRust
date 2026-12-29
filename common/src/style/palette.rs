@@ -19,7 +19,7 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> u32 {
 }
 
 /// In the order of `ALL`. Neutral, low-contrast surfaces and one restrained accent (the look of macOS / modern fintech apps).
-pub const PALS: [Pal; 15] = [
+pub const PALS: [Pal; 16] = [
     // normal: graphite with the Apple system blue
     Pal { bg: rgb(22, 22, 24), line: rgb(46, 46, 50), hover: rgb(36, 36, 40), active: rgb(44, 44, 49), accent: rgb(10, 132, 255), text: rgb(245, 245, 247), dim: rgb(142, 142, 147) },
     // terminal: green on black
@@ -50,6 +50,8 @@ pub const PALS: [Pal; 15] = [
     Pal { bg: rgb(6, 30, 34), line: rgb(24, 74, 80), hover: rgb(12, 48, 54), active: rgb(18, 62, 69), accent: rgb(45, 212, 191), text: rgb(226, 250, 247), dim: rgb(128, 176, 178) },
     // caelestia: used until the wallpaper's colours are ready
     Pal { bg: rgb(19, 19, 24), line: rgb(70, 70, 80), hover: rgb(31, 31, 37), active: rgb(42, 41, 48), accent: rgb(190, 194, 255), text: rgb(229, 225, 233), dim: rgb(199, 197, 208) },
+    // winxp: Luna Blue cream dialog surfaces, crisp black text, Luna selection blue
+    Pal { bg: rgb(236, 233, 216), line: rgb(172, 168, 153), hover: rgb(227, 236, 248), active: rgb(193, 210, 238), accent: rgb(49, 106, 197), text: rgb(0, 0, 0), dim: rgb(90, 90, 82) },
 ];
 
 /// Status colours shared by every style (Apple's dark-mode system green, yellow, red).

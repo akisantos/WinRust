@@ -118,8 +118,12 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     let dc = FRAME.with(|f| f.get(wdc, cr.right, cr.bottom));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     BUSY.set(false);
-    fill_rect_solid(dc, &cr, pal().bg);
-    winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    if winxp::is_xp() {
+        winxp::paint_toolbar_bg(dc, cr);
+    } else {
+        fill_rect_solid(dc, &cr, pal().bg);
+        winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    }
     SetBkMode(dc, TRANSPARENT as i32);
     let l = layout(cr.right, labels.len());
     let hot = HOT.get();
@@ -136,11 +140,17 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
         let base = mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.35 * p);
         let (picked, pulled) = drag.map_or((false, false), |d| (d.from == i, d.from == i && d.outside && (l.tabs.len() > 1 || !d.target.is_null())));
         // the dragged tab is dimmed in its old place (or lit while it is being pulled out into a new window)
-        fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, pal().bg, 0.55) } else { base }, sc(8));
-        if ta > 0.01 {
-            let half = sc(12).min((t.right - t.left) / 2);
-            let cx = (t.left + t.right) / 2;
-            fill(dc, rc(cx - half, t.bottom - sc(3), cx + half, t.bottom), mix(pal().active, pal().accent, ta), sc(3));
+        if winxp::is_xp() && !pulled && !picked {
+            let tab_bg = if on { rgb(255, 255, 255) } else { mix(pal().bg, pal().hover, th) };
+            fill(dc, *t, tab_bg, sc(5));
+            winxp::paint_tab_accent(dc, *t, on);
+        } else {
+            fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, pal().bg, 0.55) } else { base }, sc(8));
+            if ta > 0.01 {
+                let half = sc(12).min((t.right - t.left) / 2);
+                let cx = (t.left + t.right) / 2;
+                fill(dc, rc(cx - half, t.bottom - sc(3), cx + half, t.bottom), mix(pal().active, pal().accent, ta), sc(3));
+            }
         }
         let close = l.close[i];
         let (mut text_r, has_spot) = tab_caption(*t, close, colors[i].is_some());
@@ -221,8 +231,12 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     // address pill: accent outline while it is being edited (keep open when an external popup like Win+V/Ditto took focus)
     let edit_open = !edit.is_null() && (GetFocus() == edit || crate::edits::keep_edit_open());
     let f = hv(2000, edit_open);
-    fill(dc, l.pill, mix(pal().line, pal().accent, f), sc(18));
-    fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), pill(), sc(17));
+    if winxp::is_xp() {
+        winxp::paint_address_box(dc, l.pill, edit_open);
+    } else {
+        fill(dc, l.pill, mix(pal().line, pal().accent, f), sc(18));
+        fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), pill(), sc(17));
+    }
     SelectObject(dc, f_glyph);
     let searching = SEARCHING.with_borrow(|s| s.clone());
     text(dc, if recent() && !asking() { "\u{E823}" } else if searching.is_some() || asking() { "\u{E721}" } else { "\u{E838}" }, rc(l.pill.left + sc(10), l.pill.top, l.pill.left + sc(38), l.pill.bottom), mix(pal().dim, pal().accent, f), DT_CENTER);

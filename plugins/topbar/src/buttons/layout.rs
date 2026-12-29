@@ -70,14 +70,17 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
         let (icon_min, icon_max, label_max) = bar_button_limits();
         let labeled_n = labeled.iter().filter(|&&on| on).count() as i32;
         let idle_pins = labeled.iter().skip(1).filter(|&&on| !on).count() as i32;
+        let xp_start = winxp() && !vert();
         let compact_n = lead + i32::from(!sl) + idle_pins;
         let right_edge = row_stop - sc(8);
-        let base_left = sc(GEAR_X.0) + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
-        let avail = (right_edge - (base_left + if sl { icon_max + gap } else { 0 })).max(1);
+        let base_left = if xp_start { 0 } else { sc(GEAR_X.0) } + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
+        let start_reserve = if xp_start { sc(94) + gap } else if sl { icon_max + gap } else { 0 };
+        let avail = (right_edge - (base_left + start_reserve)).max(1);
         let (bw, lw) = compute_widths(avail, gap, compact_n, labeled_n, icon_min, icon_max, label_max, fit_mode());
+        let start_w = if xp_start { sc(94) } else { bw };
         let (start_left_x, gear_x) = if sl {
-            let sx = sc(GEAR_X.0);
-            (sx, sx + bw + gap)
+            let sx = if xp_start { 0 } else { sc(GEAR_X.0) };
+            (sx, sx + start_w + gap)
         } else {
             (0, sc(GEAR_X.0))
         };
@@ -93,7 +96,7 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
         let mut btn_w = Vec::with_capacity(labeled.len());
         if !labeled.is_empty() {
             btn_x.push(start_x);
-            btn_w.push(bw);
+            btn_w.push(start_w);
         }
         let mut cur = x0 + (lead + i32::from(!sl)) * (bw + gap);
         for &on in labeled.iter().skip(1) {
@@ -182,7 +185,7 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
             return NONE; // a divider's air
         }
     } else if sl {
-        if x < l.start_x + l.bw {
+        if x < l.start_x + l.btn_width(0) {
             return 0; // Start reaches all the way to the screen corner
         }
         if gear && x >= l.gear_x && x < l.gear_x + sc(GEAR_X.1) {

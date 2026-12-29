@@ -1,12 +1,12 @@
 use super::*;
 /// Logical y of the bottom of the columns' content (above the footer).
-pub(super) fn content_bottom(h: i32) -> i32 { h - FOOTER_H - FOOTER_PAD }
+pub(super) fn content_bottom(h: i32) -> i32 { h - footer_h() - FOOTER_PAD }
 
 /// Logical y of the bottom of the list area (the search box sits below it).
 pub(super) fn rows_bottom(h: i32) -> i32 { content_bottom(h) - if show_start_search() { SEARCH_H + SEARCH_GAP } else { 0 } }
 
 /// Logical height of the list area: the rows the left column shows at once.
-pub(crate) fn rows_avail(h: i32) -> i32 { (rows_bottom(h) - TOP_MARGIN).max(0) }
+pub(crate) fn rows_avail(h: i32) -> i32 { (rows_bottom(h) - top_margin()).max(0) }
 
 /// Largest scroll offset in logical px for `rows` rows at the panel height `h`.
 pub(crate) fn max_scroll(h: i32, rows: usize) -> i32 { (rows as i32 * ROW_H - rows_avail(h)).max(0) }
@@ -19,13 +19,13 @@ fn right_edge(w: i32) -> i32 { sc(w - MARGIN) }
 
 /// The row rect for the `i`th item in the left column (scrolled by `sy` logical px).
 pub(crate) fn left_row(i: usize, sy: i32) -> RECT {
-    let top = sc(TOP_MARGIN) + i as i32 * sc(ROW_H) - sc(sy);
+    let top = sc(top_margin()) + i as i32 * sc(ROW_H) - sc(sy);
     RECT { left: sc(MARGIN), top, right: sc(MARGIN + LEFT_W), bottom: top + sc(ROW_H) }
 }
 
 /// The visible part of a row rect inside the list area, or None when the row is scrolled fully out of view.
 pub(crate) fn row_clip(rc: RECT, h: i32) -> Option<RECT> {
-    let top = rc.top.max(sc(TOP_MARGIN));
+    let top = rc.top.max(sc(top_margin()));
     let bottom = rc.bottom.min(sc(rows_bottom(h)));
     (bottom > top).then_some(RECT { top, bottom, ..rc })
 }
@@ -63,13 +63,13 @@ pub(crate) fn tool_rect(i: usize) -> RECT {
 
 /// The rect for link `j` in the right column.
 pub(crate) fn link_rect(j: usize, w: i32) -> RECT {
-    let top = sc(LINK_TOP) + j as i32 * sc(LINK_H);
+    let top = sc(link_top()) + j as i32 * sc(LINK_H);
     RECT { left: right_x(), top, right: right_edge(w), bottom: top + sc(LINK_H) }
 }
 
 /// How many links fit in the right column above the shut-down button.
 pub(crate) fn link_count(h: i32, total: usize) -> usize {
-    let avail = shutdown_rect(WIN7_W, h).top - sc(8) - sc(LINK_TOP);
+    let avail = shutdown_rect(WIN7_W, h).top - sc(8) - sc(link_top());
     ((avail / sc(LINK_H).max(1)).max(0) as usize).min(total)
 }
 
@@ -117,11 +117,11 @@ pub(crate) fn power_menu_row(menu: RECT, i: usize) -> RECT {
 
 /// How many power-menu entries fit above the shut-down button at height h.
 pub(crate) fn power_menu_rows(w: i32, h: i32, total: usize) -> usize {
-    let avail = shutdown_rect(w, h).top - sc(6) - sc(TOP_MARGIN) - 2 * sc(POWER_MENU_PAD);
+    let avail = shutdown_rect(w, h).top - sc(6) - sc(top_margin()) - 2 * sc(POWER_MENU_PAD);
     ((avail / sc(POWER_ROW_H).max(1)).max(0) as usize).min(total)
 }
 
 /// The footer strip rect at the bottom of the panel.
 pub(super) fn footer_rect(w: i32, h: i32) -> RECT {
-    RECT { left: sc(MARGIN), top: sc(h - FOOTER_H), right: sc(w - MARGIN), bottom: sc(h - FOOTER_PAD) }
+    RECT { left: sc(MARGIN), top: sc(h - footer_h()), right: sc(w - MARGIN), bottom: sc(h - FOOTER_PAD) }
 }

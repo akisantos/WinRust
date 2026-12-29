@@ -6,7 +6,7 @@ use winrust_common::Lang;
 /// Horizontal padding inside the search box: 10 logical px on the left, 34 on the right for the icon, plus edit margins.
 pub(crate) const SEARCH_PAD_LOGICAL: f64 = 58.0;
 pub(crate) const SEARCH_MIN_LOGICAL: f64 = 160.0;
-pub(crate) const SEARCH_MAX_LOGICAL: f64 = 440.0;
+pub(crate) const SEARCH_MAX_LOGICAL: f64 = 540.0;
 
 pub(crate) fn search_placeholder_for(l: Lang) -> &'static str {
     match l {

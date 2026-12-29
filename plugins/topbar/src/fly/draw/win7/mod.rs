@@ -26,6 +26,12 @@ const GAP: i32 = 12;
 const MARGIN: i32 = 24;
 /// Top margin inside the columns.
 pub(crate) const TOP_MARGIN: i32 = 20;
+/// Top margin inside the Windows XP Start menu (below the blue user banner).
+pub(crate) const XP_TOP_MARGIN: i32 = 64;
+/// Active top margin for the current two-column Start menu.
+pub(crate) fn top_margin() -> i32 {
+    if crate::winxp() { XP_TOP_MARGIN } else { TOP_MARGIN }
+}
 /// Height of one row in the left column (pinned item or program row).
 pub(crate) const ROW_H: i32 = 40;
 /// Height of the search box at the bottom of the left column.
@@ -34,11 +40,19 @@ const SEARCH_H: i32 = 40;
 const SEARCH_GAP: i32 = 8;
 /// Footer strip at the bottom of the panel (hint text).
 const FOOTER_H: i32 = 30;
+/// Footer height for the Windows XP Start menu blue bar.
+pub(crate) const XP_FOOTER_H: i32 = 44;
+/// Active footer height for the current two-column Start menu.
+pub(crate) fn footer_h() -> i32 {
+    if crate::winxp() { XP_FOOTER_H } else { FOOTER_H }
+}
 const FOOTER_PAD: i32 = 6;
 /// Height of one link row in the right column.
 const LINK_H: i32 = 34;
 /// Top margin for the links column.
-const LINK_TOP: i32 = 20;
+pub(crate) fn link_top() -> i32 {
+    top_margin()
+}
 /// Height of the shut-down split button at bottom right.
 const SHUTDOWN_H: i32 = 44;
 /// Width of the arrow part of the shut-down button (opens the power menu).
@@ -56,9 +70,11 @@ const TOOL_PAD: i32 = 6;
 
 mod layout;
 mod paint;
+mod winxp;
 
 pub(crate) use layout::{list_end, rows_avail, max_scroll, left_row, row_clip, keyboard_rect, tools_size, tool_rect, link_rect, link_count, shutdown_main_rect, shutdown_arrow_rect, confirm_rects, power_menu_rect, power_menu_row, power_menu_rows};
 pub(crate) use paint::{paint_start_win7, paint_tools};
+pub(crate) use winxp::paint_start_winxp;
 #[cfg(test)]
 use layout::{rows_bottom, search_rect, shutdown_rect};
 
@@ -70,7 +86,7 @@ mod tests {
     fn left_row_is_40_px_and_stacked() {
         let r0 = left_row(0, 0);
         let r1 = left_row(1, 0);
-        assert_eq!(r0.top, sc(TOP_MARGIN));
+        assert_eq!(r0.top, sc(top_margin()));
         assert_eq!(r0.bottom - r0.top, sc(ROW_H));
         assert_eq!(r1.top - r0.top, sc(ROW_H));
         assert_eq!(left_row(0, 40).top, r0.top - sc(40));
@@ -80,7 +96,7 @@ mod tests {
     fn search_box_sits_above_the_footer_at_every_height() {
         for h in [WIN7_MAX_H, 480, 420, WIN7_MIN_H] {
             let sr = search_rect(h);
-            assert_eq!(sr.bottom, sc(h - FOOTER_H - FOOTER_PAD));
+            assert_eq!(sr.bottom, sc(h - footer_h() - FOOTER_PAD));
             assert_eq!(sr.bottom - sr.top, sc(SEARCH_H));
             assert_eq!(sr.left, sc(MARGIN));
             assert_eq!(sr.right, sc(MARGIN + LEFT_W));
@@ -95,7 +111,7 @@ mod tests {
     fn link_rows_are_stacked_in_the_right_column() {
         let l0 = link_rect(0, WIN7_W);
         let l1 = link_rect(1, WIN7_W);
-        assert_eq!(l0.top, sc(LINK_TOP));
+        assert_eq!(l0.top, sc(link_top()));
         assert_eq!(l1.top - l0.top, sc(LINK_H));
         assert_eq!(l0.left, sc(MARGIN + LEFT_W + GAP));
         assert_eq!(l0.right, sc(WIN7_W - MARGIN));
@@ -119,11 +135,11 @@ mod tests {
     fn shutdown_button_is_at_bottom_right_inside_the_panel() {
         for h in [WIN7_MAX_H, 480, 420, WIN7_MIN_H] {
             let sr = shutdown_rect(WIN7_W, h);
-            assert_eq!(sr.bottom, sc(h - FOOTER_H - FOOTER_PAD));
+            assert_eq!(sr.bottom, sc(h - footer_h() - FOOTER_PAD));
             assert_eq!(sr.bottom - sr.top, sc(SHUTDOWN_H));
             assert_eq!(sr.right, sc(WIN7_W - MARGIN));
             assert_eq!(sr.left, sc(MARGIN + LEFT_W + GAP));
-            assert!(sr.top >= sc(TOP_MARGIN) && sr.bottom <= sc(h));
+            assert!(sr.top >= sc(top_margin()) && sr.bottom <= sc(h));
             let main = shutdown_main_rect(WIN7_W, h);
             let arrow = shutdown_arrow_rect(WIN7_W, h);
             assert_eq!(main.left, sr.left);
@@ -141,8 +157,8 @@ mod tests {
         let h = 420;
         assert!(row_clip(left_row(0, 40), h).is_none());
         let partial = row_clip(left_row(0, 30), h).expect("half-visible row");
-        assert_eq!(partial.top, sc(TOP_MARGIN));
-        assert_eq!(partial.bottom, sc(TOP_MARGIN - 30 + ROW_H));
+        assert_eq!(partial.top, sc(top_margin()));
+        assert_eq!(partial.bottom, sc(top_margin() - 30 + ROW_H));
         let rows = 30;
         let max_y = max_scroll(h, rows);
         assert!(max_y > 0);
@@ -173,7 +189,7 @@ mod tests {
         let n = power_menu_rows(WIN7_W, h, 5);
         assert!((1..5).contains(&n));
         let menu = power_menu_rect(WIN7_W, h, n);
-        assert!(menu.top >= sc(TOP_MARGIN) && menu.bottom <= shutdown_rect(WIN7_W, h).top - sc(6));
+        assert!(menu.top >= sc(top_margin()) && menu.bottom <= shutdown_rect(WIN7_W, h).top - sc(6));
     }
 
     #[test]

@@ -255,17 +255,33 @@ pub(super) unsafe fn card(dc: HDC, ink: &mut Ink, r: RECT, i: usize, t: &Theme, 
             draw::shape(dc, inset(view, -p(1)), t.card, corner(9));
         }
         draw::shape(dc, view, pal.bg, corner(8));
-        let line = |top: i32, w: i32, h: i32, c: u32| draw::shape(dc, RECT { left: view.left + p(10), top: view.top + p(top), right: view.left + p(10) + w, bottom: view.top + p(top + h) }, c, corner(2));
-        let w = view.right - view.left - p(20);
-        line(10, w * 2 / 3, 6, pal.text);
-        line(22, w / 2, 4, pal.dim);
-        line(33, w, 8, pal.hover);
-        // the bar at the bottom with its buttons
-        let bar = RECT { left: view.left + p(5), top: view.bottom - p(17), right: view.right - p(5), bottom: view.bottom - p(5) };
-        draw::shape(dc, bar, pal.active, corner(5));
-        for (k, c) in [pal.accent, pal.text, pal.dim, pal.line].into_iter().enumerate() {
-            let x = (bar.left + bar.right) / 2 - p(22) + p(12) * k as i32;
-            draw::shape(dc, RECT { left: x, top: bar.top + p(3), right: x + p(7), bottom: bar.bottom - p(2) }, c, corner(3));
+        if s == st::Style::WinXp {
+            // Miniature XP Luna preview: blue title bar, cream window, blue taskbar, green Start pill, cyan tray.
+            let title_r = RECT { left: view.left, top: view.top, right: view.right, bottom: view.top + p(13) };
+            draw::shape(dc, title_r, st::winxp::CAPTION_BLUE, 0);
+            draw::shape(dc, RECT { left: view.right - p(12), top: view.top + p(3), right: view.right - p(4), bottom: view.top + p(10) }, st::winxp::CLOSE_RED_TOP, corner(2));
+            let line = |top: i32, w: i32, h: i32, c: u32| draw::shape(dc, RECT { left: view.left + p(10), top: view.top + p(top), right: view.left + p(10) + w, bottom: view.top + p(top + h) }, c, corner(2));
+            let w = view.right - view.left - p(20);
+            line(21, w * 2 / 3, 6, pal.text);
+            line(32, w / 2, 4, pal.dim);
+            line(41, w, 6, pal.hover);
+            let bar = RECT { left: view.left, top: view.bottom - p(14), right: view.right, bottom: view.bottom };
+            draw::shape(dc, bar, st::winxp::TASKBAR_TOP, 0);
+            draw::shape(dc, RECT { left: bar.left, top: bar.top, right: bar.left + p(32), bottom: bar.bottom }, st::winxp::START_NORM_CORE, corner(4));
+            draw::shape(dc, RECT { left: bar.right - p(24), top: bar.top, right: bar.right, bottom: bar.bottom }, st::winxp::TRAY_MID_HI, 0);
+        } else {
+            let line = |top: i32, w: i32, h: i32, c: u32| draw::shape(dc, RECT { left: view.left + p(10), top: view.top + p(top), right: view.left + p(10) + w, bottom: view.top + p(top + h) }, c, corner(2));
+            let w = view.right - view.left - p(20);
+            line(10, w * 2 / 3, 6, pal.text);
+            line(22, w / 2, 4, pal.dim);
+            line(33, w, 8, pal.hover);
+            // the bar at the bottom with its buttons
+            let bar = RECT { left: view.left + p(5), top: view.bottom - p(17), right: view.right - p(5), bottom: view.bottom - p(5) };
+            draw::shape(dc, bar, pal.active, corner(5));
+            for (k, c) in [pal.accent, pal.text, pal.dim, pal.line].into_iter().enumerate() {
+                let x = (bar.left + bar.right) / 2 - p(22) + p(12) * k as i32;
+                draw::shape(dc, RECT { left: x, top: bar.top + p(3), right: x + p(7), bottom: bar.bottom - p(2) }, c, corner(3));
+            }
         }
         let name = RECT { left: r.left, top: view.bottom + p(4), right: r.right, bottom: r.bottom };
         ink.body(12.0, s.title(), name, if s == st::style() { t.fg } else { t.dim }, DT_CENTER);

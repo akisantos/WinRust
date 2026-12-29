@@ -11,7 +11,7 @@ pub struct Theme { pub bg: Rgb, pub line: Rgb, pub hover: Rgb, pub accent: Rgb, 
 const NAMES: [&str; 6] = ["bg", "line", "hover", "accent", "text", "dim"];
 
 // paleta de cada estilo do WinRust: bg, line, hover, accent, text, dim
-const PALETTES: [(&str, [u32; 6]); 13] = [
+const PALETTES: [(&str, [u32; 6]); 14] = [
     ("normal", [0x161618, 0x2E2E32, 0x242428, 0x0A84FF, 0xF5F5F7, 0x8E8E93]),
     ("terminal", [0x080B09, 0x1E3023, 0x101C14, 0x4ADE80, 0xCCE8D4, 0x62846C]),
     ("dock", [0x111219, 0x282A38, 0x1D1F2A, 0x7C86FF, 0xF0F1F6, 0x8A8EA0]),
@@ -25,6 +25,7 @@ const PALETTES: [(&str, [u32; 6]); 13] = [
     ("win11-dark", [0x202020, 0x3B3B3B, 0x2A2A2A, 0x60CDFF, 0xFFFFFF, 0x9D9D9D]),
     ("oxid", [0x1E1E20, 0x3E3E42, 0x323236, 0x0A84FF, 0xF2F2F7, 0x98989E]),
     ("oxid-light", [0xECEEF2, 0xCCCED4, 0xE0E2E7, 0x007AFF, 0x1C1C1E, 0x62646C]),
+    ("winxp", [0xECE9D8, 0xACA899, 0xE3ECF8, 0x316AC5, 0x000000, 0x5A5A52]),
 ];
 
 fn palette(name: &str) -> Option<[Rgb; 6]> { PALETTES.iter().find(|p| p.0 == name).map(|p| p.1.map(rgb)) }
@@ -75,7 +76,8 @@ pub fn load() -> Theme {
     let (style, colors) = current();
     let mut style = style.trim().to_lowercase();
     if style == "macos" { style = "oxid".into() }
-    if palette(&style).is_none() { style = "normal".into() }
+    if style == "xp" { style = "winxp".into() }
+    if palette(&style).is_none() { style = "winxp".into() }
     let square = style == "win98" || match read("corners.txt").as_str() { "round" => false, "square" => true, _ => style == "terminal" };
     let p = palette(if style == "oxid" && oxid_light() { "oxid-light" } else { &style }).unwrap();
     let mut own = [None; 6];
@@ -86,8 +88,8 @@ pub fn load() -> Theme {
     let derive = own[0].is_some() || own[4].is_some(); // mesma regra da barra
     let pick = |i: usize, t| own[i].unwrap_or(if derive { mix(bg, text, t) } else { p[i] });
     let custom = read("ui-font.txt");
-    let mut fonts: Vec<String> = match style.as_str() { "terminal" => vec!["Consolas".into()], "win98" => vec!["Tahoma".into()], _ => custom.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() };
-    if style != "terminal" && style != "win98" { fonts.push("Segoe UI Variable Text".into()) }
+    let mut fonts: Vec<String> = match style.as_str() { "terminal" => vec!["Consolas".into()], "win98" | "winxp" => vec!["Tahoma".into()], _ => custom.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() };
+    if !matches!(style.as_str(), "terminal" | "win98" | "winxp") { fonts.push("Segoe UI Variable Text".into()) }
     fonts.push("Segoe UI".into());
     Theme { bg, line: pick(1, 0.12), hover: pick(2, 0.07), accent: own[3].unwrap_or(p[3]), text, dim: pick(5, 0.55), square, fonts }
 }

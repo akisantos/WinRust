@@ -8,6 +8,14 @@ use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
 pub fn dark_title(h: HWND) {
     unsafe {
         let set = |attr: u32, v: i32| { DwmSetWindowAttribute(h, attr, &v as *const _ as _, 4); };
+        if winxp::is_xp() {
+            winrust_common::style::set_dark_title_bar(h, false);
+            set(33, if winrust_common::style::style().square() { 1 } else { 2 });
+            set(35, winxp::CAPTION_BLUE as i32);
+            set(36, rgb(255, 255, 255) as i32);
+            set(34, winxp::CAPTION_BORDER as i32);
+            return;
+        }
         winrust_common::style::set_dark_title_bar(h, !winrust_common::style::style().light()); // immersive dark mode, except on the light style
         set(33, if winrust_common::style::style().square() { 1 } else { 2 }); // round corners, square in the terminal and tiling styles
         set(35, pal().bg as i32); // caption

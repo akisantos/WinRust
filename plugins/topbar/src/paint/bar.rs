@@ -71,6 +71,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     let active_bg = mix(pal().active, pal().accent, 0.12); // the focused app's button: a hint of the accent, not plain grey
     let rad = bar_btn_rad();
     let win98 = style() == i18n::style::Style::Win98;
+    let xp = winxp();
     let mark_gap = bar_mark_gap();
 
     paint_lead(dc, &l, hot, f_glyph, cell);
@@ -102,7 +103,15 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
             let act = b.wins.contains(&fg);
             let att = !act && flash_phase() && flashing_in(&b.wins); // flashing: blinks until it is activated (#129)
             let (th, ta, tp) = (if lifted { 1.0 } else { hv(i as i32, hot == i as i32) }, hv(2000 + i as i32, act), press_t(i as i32));
-            if th > 0.01 || ta > 0.01 || tp > 0.0 {
+            if xp && i == 0 {
+                winxp::paint_start_button(dc, RECT { left: x, top: 0, right: x + bw, bottom: h }, th, tp, f_bold);
+                continue;
+            }
+            if xp {
+                if !b.wins.is_empty() || th > 0.01 || tp > 0.0 {
+                    winxp::paint_task_button(dc, r, act, th, tp, att);
+                }
+            } else if th > 0.01 || ta > 0.01 || tp > 0.0 {
                 let base = if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
                 fill(dc, r, mix(mix(mix(base, pal().hover, th), active_bg, ta), pal().accent, 0.5 * tp), rad);
             } else if labeled || win98 || (win7_aero() && !b.wins.is_empty()) {
@@ -110,7 +119,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
                 let base = if win98 { pal().bg } else { mix(pal().bg, pal().text, 0.05) };
                 fill(dc, r, base, rad);
             }
-            if att {
+            if att && !xp {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), rad);
             }
             if i == 0 {
@@ -129,12 +138,16 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
                 let ix = x + pl;
                 task_icon(dc, ic, ix, mid - isz / 2 - sc(1) - (sc(1) as f32 * th) as i32, isz, att, &b.wins);
                 let min = b.wins.iter().all(|&w| IsIconic(w) != 0);
-                let tc = if act || att { pal().text } else if min { mix(pal().dim, pal().text, 0.3) } else { mix(pal().text, pal().dim, 0.15) };
+                let tc = if xp {
+                    if act || att { bar_text_ink() } else if min { bar_dim_ink() } else { bar_text_ink() }
+                } else if act || att { pal().text } else if min { mix(pal().dim, pal().text, 0.3) } else { mix(pal().text, pal().dim, 0.15) };
                 text(dc, &b.title, RECT { left: ix + isz + gl, top, right: x + bw - pl, bottom: bot - sc(2) }, tc, DT_LEFT);
-                let pw = sc(8) + (sc(16) as f32 * ta) as i32;
-                let py = bot - mark_gap;
-                let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
-                app_mark(dc, RECT { left: x + (bw - pw) / 2, top: py, right: x + (bw + pw) / 2, bottom: py + sc(3) }, bw, &b.wins, col, act || att, false);
+                if !xp {
+                    let pw = sc(8) + (sc(16) as f32 * ta) as i32;
+                    let py = bot - mark_gap;
+                    let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
+                    app_mark(dc, RECT { left: x + (bw - pw) / 2, top: py, right: x + (bw + pw) / 2, bottom: py + sc(3) }, bw, &b.wins, col, act || att, false);
+                }
             } else {
                 // squeezes a little on click, lifts a pixel on hover; the size itself never changes
                 let want = bar_compact_icon();
@@ -158,8 +171,10 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         }
     });
 
-    // a hairline between the app buttons and the tray side
-    if crate::opt(Opt::NoTrayLine) == 0 {
+    // a hairline between the app buttons and the tray side (XP draws its cyan tray well instead)
+    if xp {
+        winxp::paint_tray_well(dc, l.apps.0 - sc(6), cr.right, h);
+    } else if crate::opt(Opt::NoTrayLine) == 0 {
         fill(dc, RECT { left: l.apps.0 - sc(5), top: mid - sc(9), right: l.apps.0 - sc(5) + 1, bottom: mid + sc(9) }, pal().line, 0);
     }
 
@@ -170,13 +185,14 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     // tray apps
     let has_chevron = tray::chevron_shown();
     if has_chevron {
-        glow(dc, TAPP, hot == TAPP, cell(l.apps.0, sc(24)), pal().bg, pal().hover, sc(8));
+        glow(dc, TAPP, hot == TAPP, cell(l.apps.0, sc(24)), tray_hover_base(), tray_hover_color(pal().hover), sc(8));
         SelectObject(dc, f_glyph);
         let open_tf = IsWindowVisible(TRAYFLY.get()) != 0;
         let turn = hv(TF_KEY, open_tf); // the chevron turns over as the flyout opens, and back
         let cc = cell(l.apps.0, sc(24));
         let chev_s = tray_grid::glyph_px_for_dpi(display_scale(), (tray_grid::metrics().glyph_box().1 / 2).max(5));
-        chevron(dc, (cc.left + cc.right) / 2, mid, chev_s, if at_top() { 180.0 } else { 0.0 } + 180.0 * turn, mix(icon_ink(), pal().accent, turn));
+        let chev_col = if xp { bar_text_ink() } else { mix(icon_ink(), pal().accent, turn) };
+        chevron(dc, (cc.left + cc.right) / 2, mid, chev_s, if at_top() { 180.0 } else { 0.0 } + 180.0 * turn, chev_col);
     }
     SelectObject(dc, f_txt);
     let bar = bar_idx();
@@ -184,7 +200,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         for (k, &ix) in bar.iter().enumerate() {
             let (id, ti) = (k + 1, &t[ix]);
             let x = l.apps.0 + tray::tray_slot(k, has_chevron) as i32 * sc(24);
-            glow(dc, TAPP + id as i32, hot == TAPP + id as i32, cell(x, sc(24)), pal().bg, pal().hover, sc(8));
+            glow(dc, TAPP + id as i32, hot == TAPP + id as i32, cell(x, sc(24)), tray_hover_base(), tray_hover_color(pal().hover), sc(8));
             if !ti.icon.is_null() {
                 let r = tray::main_icon_bounds(cr, x);
                 let size = r.right - r.left;
@@ -204,12 +220,13 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     // time (semibold) over the date (dimmed); the cell is as wide as the wider line, so both get the same air
     if l.clock.1 > l.clock.0 {
         let cb = cell(l.clock.0, l.clock.1 - l.clock.0);
-        glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
+        glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, tray_hover_base(), tray_hover_color(pal().hover), sc(8));
         let (tm, dt) = clock_texts();
         SelectObject(dc, f_bold);
-        text(dc, &tm, RECT { left: cb.left, top: cb.top, right: cb.right, bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) } }, pal().text, DT_CENTER);
+        text(dc, &tm, RECT { left: cb.left, top: cb.top, right: cb.right, bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) } }, bar_text_ink(), DT_CENTER);
         SelectObject(dc, f_small);
-        text(dc, &dt, RECT { left: cb.left, top: mid - sc(1), right: cb.right, bottom: cb.bottom }, mix(pal().dim, pal().text, 0.35), DT_CENTER);
+        let dt_col = if xp { bar_dim_ink() } else { mix(pal().dim, pal().text, 0.35) };
+        text(dc, &dt, RECT { left: cb.left, top: mid - sc(1), right: cb.right, bottom: cb.bottom }, dt_col, DT_CENTER);
     }
     // Windows 7: the show-desktop strip at the bar's right end — layout() reserves sc(showdesk_w()) right of the
     // clock, and hit() sends a click there to SHOWDESK (#87's sliver, now wide enough to aim at)

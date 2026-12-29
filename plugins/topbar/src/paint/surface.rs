@@ -70,6 +70,10 @@ pub(super) unsafe fn bg_layer(wdc: HDC, cr: RECT) -> HDC {
         if !vert() { fill(dc, RECT { left: 0, top: edge, right: cr.right, bottom: edge + sc(1) }, rgb(255, 255, 255), 0); }
         return dc;
     }
+    if winxp() {
+        winxp::winxp_layer(dc, cr);
+        return dc;
+    }
     if win7() {
         win7::win7_layer(dc, cr);
         return dc;
@@ -250,12 +254,12 @@ pub(crate) unsafe fn bar_alpha_for(hwnd: HWND) -> u8 { atmosphere::bar_alpha_for
 
 /// Vertical inset of the bar's buttons from the bar's top and bottom edges; the Windows 7 style is a little lower.
 pub(crate) fn bar_btn_inset() -> i32 {
-    sc(if win7() { 5 } else { 4 })
+    sc(if winxp() { 4 } else if win7() { 5 } else { 4 })
 }
 
 /// Corner radius of the bar's app buttons.
 pub(crate) fn bar_btn_rad() -> i32 {
-    sc(if win7() { 7 } else { 8 })
+    sc(if winxp() { 5 } else if win7() { 7 } else { 8 })
 }
 
 /// Distance from a button's bottom edge to the running-app mark.

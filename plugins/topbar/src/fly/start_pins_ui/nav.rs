@@ -36,16 +36,17 @@ pub(in crate::fly) fn move_start_sel(w: i32, wp: usize) -> bool {
         // Scroll to keep the selected row in view (logical px; the list ends at the real panel height).
         let (_, h) = size(Kind::Start);
         let avail = win7::rows_avail(h);
-        let row_top = win7::TOP_MARGIN + next as i32 * win7::ROW_H;
+        let tm = win7::top_margin();
+        let row_top = tm + next as i32 * win7::ROW_H;
         let row_bottom = row_top + win7::ROW_H;
         let sy = SCROLL_Y.get();
-        let vp_top = win7::TOP_MARGIN + sy;
+        let vp_top = tm + sy;
         let vp_bottom = vp_top + avail;
         let mut next_sy = sy;
         if row_top < vp_top {
-            next_sy = (row_top - win7::TOP_MARGIN).max(0);
+            next_sy = (row_top - tm).max(0);
         } else if row_bottom > vp_bottom {
-            next_sy = (row_bottom - avail - win7::TOP_MARGIN).max(0);
+            next_sy = (row_bottom - avail - tm).max(0);
         }
         SCROLL_Y.set(next_sy.clamp(0, win7::max_scroll(h, total)));
         return true;

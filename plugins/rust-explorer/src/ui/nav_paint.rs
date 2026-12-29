@@ -18,10 +18,15 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     let dc = FRAME.with(|f| f.get(wdc, cr.right, cr.bottom));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     BUSY.set(false);
-    let bg = CreateSolidBrush(pal().bg);
-    FillRect(dc, &cr, bg);
-    DeleteObject(bg);
-    winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    let xp = winxp::is_xp();
+    if xp {
+        winxp::paint_task_pane_bg(dc, cr);
+    } else {
+        let bg = CreateSolidBrush(pal().bg);
+        FillRect(dc, &cr, bg);
+        DeleteObject(bg);
+        winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    }
     SetBkMode(dc, TRANSPARENT as i32);
     let (f_txt, f_head, f_glyph, f_small) = (kept_font(13, 400, ui_face()) as HFONT, kept_font(12, 600, ui_face()) as HFONT, kept_font(16, 400, winrust_common::style::icon_face()) as HFONT, kept_font(11, 400, ui_face()) as HFONT);
     let f_pin = kept_font(11, 400, winrust_common::style::icon_face()) as HFONT;
@@ -49,8 +54,12 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             let r = rc(sc(8), y, right, y + hgt);
             let (th, ta) = (hv(5000 + i as i32, hot == i as i32), hv(6000 + i as i32, here == Some(i)));
             let p = press_t(5000 + i as i32);
-            if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.3 * p), sc(10)); }
-            if ta > 0.01 { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
+            if xp {
+                winxp::paint_task_row_bg(dc, r, here == Some(i), hot == i as i32);
+            } else {
+                if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.3 * p), sc(10)); }
+                if ta > 0.01 { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
+            }
             let label = labels::color(&it.path);
             let inset = if it.glyph == FAVORITE_GLYPH { sc(12) } else { 0 }; // below "Favorites"
             let line = rc(r.left + inset, y, r.right, y + sc(spacing.nav_row)); // the title line (a drive has its usage bar below it)
@@ -65,7 +74,11 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 ImageList_Draw(himl as _, icon, dc, line.left + sc(25) - iw / 2, (line.top + line.bottom - ih) / 2, ILD_TRANSPARENT);
             } else {
                 SelectObject(dc, f_glyph);
-                let ink = label.filter(|_| inset > 0).unwrap_or_else(|| mix(pal().dim, pal().accent, ta));
+                let ink = if xp {
+                    if here == Some(i) { rgb(255, 255, 255) } else { winxp::PANE_LINK }
+                } else {
+                    label.filter(|_| inset > 0).unwrap_or_else(|| mix(pal().dim, pal().accent, ta))
+                };
                 text(dc, it.glyph, rc(line.left + sc(10), line.top, line.left + sc(40), line.bottom), ink, DT_CENTER);
             }
             SelectObject(dc, f_txt);
@@ -78,12 +91,18 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 end -= sc(18);
             }
             if let Some(c) = label.filter(|_| inset == 0) { spot(dc, end - sc(8), (line.top + line.bottom) / 2, c); end -= sc(18); }
-            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), mix(pal().dim, pal().text, ta.max(th)), DT_LEFT);
+            let row_ink = if xp {
+                if here == Some(i) { rgb(255, 255, 255) } else if hot == i as i32 { rgb(66, 142, 255) } else { winxp::PANE_LINK }
+            } else {
+                mix(pal().dim, pal().text, ta.max(th))
+            };
+            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), row_ink, DT_LEFT);
             if let Some(drive) = it.cap {
                 let bar = rc(r.left + sc(48), y + sc(spacing.nav_bar), r.right - sc(14), y + sc(spacing.nav_bar + 4));
                 usage_bar(dc, bar, pal().bg, drive);
                 SelectObject(dc, f_small);
-                text(dc, &free_text(drive), rc(bar.left, bar.bottom + sc(1), r.right - sc(8), y + hgt - sc(2)), pal().dim, DT_LEFT);
+                let dim_ink = if xp && here == Some(i) { rgb(225, 238, 255) } else if xp { rgb(50, 74, 128) } else { pal().dim };
+                text(dc, &free_text(drive), rc(bar.left, bar.bottom + sc(1), r.right - sc(8), y + hgt - sc(2)), dim_ink, DT_LEFT);
             }
             if let Some(ref sec) = drag_sec {
                 if sec.contains(&i) && gap == Some(i - sec.start) { gap_line(dc, y); }

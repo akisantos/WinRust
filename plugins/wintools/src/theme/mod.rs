@@ -34,7 +34,7 @@ pub fn ui_font() -> HFONT {
 fn face(s: Style) -> &'static str {
     match s {
         Style::Terminal => "Consolas",
-        Style::Win98 => "Tahoma",
+        Style::Win98 | Style::WinXp => "Tahoma",
         _ => "Segoe UI",
     }
 }
@@ -197,8 +197,14 @@ fn apply(main: HWND) {
     let dark = !style::style().light() as i32;
     unsafe {
         // 20 dark title bar, 35 caption colour, 36 caption text (the last two are Windows 11 only, ignored elsewhere)
-        let caption = if GetPropW(main, w("wr-strip").as_ptr()).is_null() { p.bg } else { strip() };
-        for (attr, value) in [(20, dark as u32), (35, caption), (36, p.text)] {
+        let (caption, caption_text) = if style::style().is_winxp() {
+            (style::winxp::CAPTION_BLUE, style::rgb(255, 255, 255))
+        } else if GetPropW(main, w("wr-strip").as_ptr()).is_null() {
+            (p.bg, p.text)
+        } else {
+            (strip(), p.text)
+        };
+        for (attr, value) in [(20, dark as u32), (35, caption), (36, caption_text)] {
             DwmSetWindowAttribute(main, attr, (&value as *const u32).cast(), 4);
         }
         EnumChildWindows(main, Some(style_child), 0);

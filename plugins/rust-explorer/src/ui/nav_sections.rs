@@ -43,15 +43,21 @@ fn drive_item(d: &Drive) -> NavItem {
 pub(crate) unsafe fn paint_heading(dc: HDC, it: &NavItem, i: usize, y: i32, right: i32, hot: i32, pin_hot: bool, f_head: HFONT, f_glyph: HFONT) {
     let drop = pin_hot && i == 0; // the Quick access heading is the drop target for pinning
     let hud = hot == i as i32;
-    if drop || hud { fill(dc, rc(sc(8), y, right, y + sc(compact::cur().nav_head)), pal().hover, sc(8)); }
+    let h = sc(compact::cur().nav_head);
+    if winxp::is_xp() {
+        let folded = it.sec.is_some_and(section_folded);
+        winxp::paint_task_section_header(dc, y, right, h, &it.title, folded, hud || drop, f_head, f_glyph);
+        return;
+    }
+    if drop || hud { fill(dc, rc(sc(8), y, right, y + h), pal().hover, sc(8)); }
     if i > 0 { fill(dc, rc(sc(16), y, right - sc(8), y + sc(1).max(1)), pal().line, 0); } // hairline above each section but the first
     let ink = if drop { pal().accent } else if hud { pal().text } else { pal().dim };
     SelectObject(dc, f_head);
-    text(dc, &it.title.to_uppercase(), rc(sc(18), y + sc(6), right - sc(22), y + sc(compact::cur().nav_head)), ink, DT_LEFT);
+    text(dc, &it.title.to_uppercase(), rc(sc(18), y + sc(6), right - sc(22), y + h), ink, DT_LEFT);
     // a chevron at the right: a click on the heading folds or unfolds its section
     SelectObject(dc, f_glyph);
     let chevron = if it.sec.is_some_and(section_folded) { "\u{E76C}" } else { "\u{E70D}" };
-    text(dc, chevron, rc(right - sc(22), y + sc(6), right - sc(2), y + sc(compact::cur().nav_head)), ink, DT_CENTER);
+    text(dc, chevron, rc(right - sc(22), y + sc(6), right - sc(2), y + h), ink, DT_CENTER);
 }
 
 pub fn nav_init(h: HWND) {

@@ -1,7 +1,78 @@
-//! What Windows 98 and 7 add on top of a flat fill: 3D bevels and etched lines, or Aero glass. Win7 Dark stays flat.
-use super::{Style, pal, rgb, style};
+//! What Windows 98, XP, and 7 add on top of a flat fill: 3D bevels, Luna buttons, etched lines, or Aero glass. Win7 Dark stays flat.
+use super::{Style, pal, rgb, style, winxp};
 use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::Graphics::{Gdi::*, GdiPlus::*};
+
+fn to_argb(c: u32, a: u8) -> u32 {
+    (a as u32) << 24 | (c & 255) << 16 | (c & 0xFF00) | (c >> 16 & 255)
+}
+
+unsafe fn xp_control_finish(dc: HDC, r: RECT, c: u32, rad: i32, px: i32) {
+    let RECT { left: l, top: t, right, bottom: b } = r;
+    let (w, h) = (right - l, b - t);
+    if rad <= 0 {
+        if c == pal().line && h <= 2 * px && w > 8 * px {
+            unsafe { solid(dc, l, b, right, b + px, rgb(255, 255, 255)) };
+        } else if c == pal().line && w <= 2 * px && h > 8 * px {
+            unsafe { solid(dc, right, t, right + px, b, rgb(255, 255, 255)) };
+        }
+        return;
+    }
+    if w < 12 * px || h < 12 * px || h > 64 * px || rad >= w.min(h) {
+        return;
+    }
+    unsafe {
+        let mut g: *mut GpGraphics = std::ptr::null_mut();
+        if GdipCreateFromHDC(dc, &mut g) != 0 || g.is_null() {
+            return;
+        }
+        GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
+        GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
+        let d = (rad.min(6 * px) as f32).min(w as f32).min(h as f32).max(1.0);
+        let (x, y, wf, hf) = (l as f32, t as f32, w as f32, h as f32);
+        let mut path: *mut GpPath = std::ptr::null_mut();
+        if GdipCreatePath(FillModeAlternate, &mut path) != 0 || path.is_null() {
+            GdipDeleteGraphics(g);
+            return;
+        }
+        GdipAddPathArc(path, x, y, d, d, 180.0, 90.0);
+        GdipAddPathArc(path, x + wf - d, y, d, d, 270.0, 90.0);
+        GdipAddPathArc(path, x + wf - d, y + hf - d, d, d, 0.0, 90.0);
+        GdipAddPathArc(path, x, y + hf - d, d, d, 90.0, 90.0);
+        GdipClosePathFigure(path);
+
+        let is_hover = c == pal().hover;
+        let is_sunken = sunken(c, pal().bg);
+        let mut br: *mut GpSolidFill = std::ptr::null_mut();
+        if is_sunken {
+            if GdipCreateSolidFill(to_argb(winxp::BTN_PRESSED, 42), &mut br) == 0 && !br.is_null() {
+                GdipFillRectangleI(g, br as *mut GpBrush, l + px, t + px, w - 2 * px, h - 2 * px);
+            }
+        } else if GdipCreateSolidFill(0x46FF_FFFF, &mut br) == 0 && !br.is_null() {
+            GdipFillRectangleI(g, br as *mut GpBrush, l + px, t + px, w - 2 * px, (h / 2 - px).max(1));
+            GdipSetSolidFillColor(br, to_argb(winxp::CREAM_BOT, 48));
+            GdipFillRectangleI(g, br as *mut GpBrush, l + px, b - (h / 4).max(2), w - 2 * px, (h / 4).max(1) - px);
+        }
+        if !br.is_null() {
+            GdipDeleteBrush(br as *mut GpBrush);
+        }
+        let border_col = if is_hover || c == pal().active { winxp::BTN_BORDER } else { winxp::INPUT_BORDER };
+        let mut pen: *mut GpPen = std::ptr::null_mut();
+        if GdipCreatePen1(to_argb(border_col, 190), px as f32, UnitPixel, &mut pen) == 0 && !pen.is_null() {
+            GdipDrawPath(g, pen, path);
+            GdipDeletePen(pen);
+        }
+        if is_hover {
+            let mut glow: *mut GpPen = std::ptr::null_mut();
+            if GdipCreatePen1(to_argb(winxp::BTN_HOVER_ORANGE, 175), px as f32, UnitPixel, &mut glow) == 0 && !glow.is_null() {
+                GdipDrawRectangleI(g, glow, l + px, t + px, w - 2 * px - 1, h - 2 * px - 1);
+                GdipDeletePen(glow);
+            }
+        }
+        GdipDeletePath(path);
+        GdipDeleteGraphics(g);
+    }
+}
 
 fn luma(c: u32) -> u32 {
     ((c & 255) * 30 + (c >> 8 & 255) * 59 + (c >> 16 & 255) * 11) / 100
@@ -27,13 +98,17 @@ unsafe fn solid(dc: HDC, l: i32, t: i32, r: i32, b: i32, c: u32) {
 /// `dc` must be a valid device context for the whole call.
 pub unsafe fn finish(dc: HDC, r: RECT, c: u32, rad: i32) {
     let s = style();
-    if !matches!(s, Style::Win98 | Style::Win7) {
+    if !matches!(s, Style::Win98 | Style::WinXp | Style::Win7) {
         return;
     }
     let RECT { left: l, top: t, right, bottom: b } = r;
     let (w, h) = (right - l, b - t);
     unsafe {
         let px = (GetDeviceCaps(dc, LOGPIXELSX as _) / 96).max(1);
+        if s == Style::WinXp {
+            xp_control_finish(dc, r, c, rad, px);
+            return;
+        }
         if s == Style::Win98 {
             if rad <= 0 {
                 // a hairline separator gets its white twin: the etched groove

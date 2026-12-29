@@ -149,6 +149,53 @@ pub(super) unsafe fn message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Op
 pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed: bool, ink: &mut Ink) {
     let (hot, held) = BTN.get();
     let red = rgb(196, 43, 28);
+    if winrust_common::style::style().is_winxp() {
+        use winrust_common::style;
+        let white = rgb(255, 255, 255);
+        let xp = &style::winxp::gradient_row;
+        let p = |v: i32| v * a.dpi / 96;
+        let pad = p(4).max(3);
+        unsafe {
+            glass::with_canvas(mem, |g| {
+                for (h, r) in buttons(cw, a.dpi) {
+                    let b = RECT { left: r.left + pad, top: r.top + pad + p(2), right: r.right - pad, bottom: r.bottom - pad };
+                    let (top, bot) = if h == HTCLOSE {
+                        (style::winxp::CLOSE_RED_TOP, style::winxp::CLOSE_RED_BOT)
+                    } else {
+                        (style::winxp::BTN_BLUE_TOP, style::winxp::BTN_BLUE_BOT)
+                    };
+                    let hi = if h == HTCLOSE { style::winxp::CLOSE_RED_HI } else { style::winxp::BTN_BLUE_HI };
+                    let boost = if held == h { -0.15 } else if hot == h { 0.18 } else { 0.0 };
+                    let (top, bot) = if boost > 0.0 {
+                        (style::mix(top, white, boost), style::mix(bot, white, boost * 0.7))
+                    } else if boost < 0.0 {
+                        (style::mix(top, 0, -boost), style::mix(bot, 0, -boost))
+                    } else {
+                        (top, bot)
+                    };
+                    glass::fill_rounded_on(g, b, white, 0.95, p(6));
+                    let inner = RECT { left: b.left + 1, top: b.top + 1, right: b.right - 1, bottom: b.bottom - 1 };
+                    glass::fill_rounded_on(g, inner, bot, 1.0, p(4));
+                    let half = (inner.bottom - inner.top) / 2;
+                    for y in 0..(inner.bottom - inner.top) {
+                        let c = if y < half { xp(hi, top, y, half.max(1)) } else { xp(top, bot, y - half, (inner.bottom - inner.top - half).max(1)) };
+                        glass::fill_rounded_on(g, RECT { left: inner.left + 1, top: inner.top + y, right: inner.right - 1, bottom: inner.top + y + 1 }, c, 1.0, 0);
+                    }
+                }
+            });
+            for (h, r) in buttons(cw, a.dpi) {
+                let b = RECT { left: r.left + pad, top: r.top + pad + p(2), right: r.right - pad, bottom: r.bottom - pad };
+                let glyph = match h {
+                    HTMINBUTTON => "\u{E921}",
+                    HTMAXBUTTON if zoomed => "\u{E923}",
+                    HTMAXBUTTON => "\u{E922}",
+                    _ => "\u{E8BB}",
+                };
+                ink.icon(10.0, glyph, b, white, DT_CENTER);
+            }
+        }
+        return;
+    }
     unsafe {
         glass::with_canvas(mem, |g| {
             for (h, r) in buttons(cw, a.dpi) {
